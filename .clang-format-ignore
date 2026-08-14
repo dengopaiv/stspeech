@@ -1,0 +1,4 @@
+# Generated / transcribed data tables - reformatting them only makes the
+# diffs against the original Atari ST data harder to read.
+*.def
+68k/YM/ymvols.h
