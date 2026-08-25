@@ -1,20 +1,18 @@
 # Build output
-Debug/
-Release/
 build/
+build-win/
+out/
+dist/
+stage/
 *.obj
 *.exe
 *.pdb
 *.ilk
 *.idb
 *.log
-*.tlog/
-*.recipe
-*.FileListAbsolute.txt
 
-# Visual Studio
+# Visual Studio (Open Folder / CMake mode)
 .vs/
-*.vcxproj.user
 
 # CMake
 CMakeCache.txt

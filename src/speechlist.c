@@ -26,7 +26,6 @@
 
 #include "speechlist.h"
 
-#include "render.h"
 #include "sttypes.h"
 
 #include <stdlib.h>
@@ -604,7 +603,7 @@ static void BuildFrames(PPL pplBuffer[], PHONEME PhonemeArray[],
 
 /* ------------------------------------------------------------------ */
 
-void BuildListSt(PPL pplBuffer[], PHONEME Phoneme[])
+SpeakBuff *BuildListSt(PPL pplBuffer[], PHONEME Phoneme[])
 {
 	GLOBALSVARS vars;
 	SpeakBuff *frames;
@@ -635,11 +634,9 @@ void BuildListSt(PPL pplBuffer[], PHONEME Phoneme[])
 
 	frames = (SpeakBuff *)calloc(sizeof(SpeakBuff), needed + 1);
 	if (!frames)
-		return;
+		return NULL;
 
 	BuildFrames(pplBuffer, Phoneme, frames, &vars);
 
-	StRenderList(frames, 1);
-
-	free(frames);
+	return frames;
 }

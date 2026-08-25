@@ -4,6 +4,7 @@
  * Reads a line at a time from stdin and says it.  "q" on its own quits.
  */
 
+#include "audio.h"
 #include "speech.h"
 
 #include <stdio.h>
@@ -61,6 +62,8 @@ int main(int argc, char *argv[])
 
 		txt2sp(buf);
 	}
+
+	StAudioShutdown();
 
 	return 0;
 }

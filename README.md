@@ -182,8 +182,89 @@ of that formant synthesiser, and its quirks are all load-bearing:
   the PSG's 17-bit LFSR.
 - 256 samples of silence are appended after the last frame.
 
-Playback is `PlaySound` with `SND_MEMORY`, straight from the rendered image,
-which is what the original does.
+The original renders the whole utterance into a fixed 860KB buffer and hands
+that to `PlaySound` with `SND_MEMORY`. This port generates the same samples,
+but as a pull source: `audio.c` asks `render.c` for the next block from SDL2's
+audio callback, one frame at a time. A frame is still produced in one piece,
+because the fade above reaches back over samples already written, but a frame
+is at most 1530 samples — so an utterance costs a few kilobytes however long
+it is, and playback still blocks until the line has been heard.
+
+### Two oscillators
+
+The ST and `stspeech.exe` do not generate their tones the same way, and the
+renderer can run either. `ST_SINE_LUT` picks; it defaults to the ST.
+
+|  | Atari ST (`STSPEECH.TOS`) | `stspeech.exe` |
+|---|---|---|
+| table | 256 entries, signed bytes, 16 banks | 2048 entries, float, one bank |
+| amplitude | selects the bank | multiplies the sample |
+| phase | 8-bit accumulator | 11-bit, stepping 1.5x as fast |
+| summing | three bytes, wrapping at 8 bits | three doubles |
+| hiss | the PSG's own noise generator | filtered `x *= 3` sequence |
+| output | PSG volume DAC, saturating | truncated to 16 bits, wrapping |
+
+The frame byte the ST uses as a bank number is the same one `stspeech.exe`
+uses as a multiplier — `speechlist.c` only ever emits 0..15, which is exactly
+how many banks the ST table has. And the 11-bit phase is the 8-bit one with
+three bits of headroom: stepping 1.5x per sample at 44100Hz works out at the
+ST's replay rate of roughly 8.3kHz, so the top eight bits *are* the ST's
+phase. That is how the LUT drops into a 44100Hz renderer at all.
+
+Both tables are lifted straight out of `STSPEECH.TOS` by
+`tools/extract_st_tables.py`, which writes `src/stwave.h`:
+
+- **the wave table** at `0x20CA`, 16 banks of 256 signed bytes, peaking at
+  0, 2, 5, 8 ... 42. It ends at `0x30CA`, exactly where the code resumes.
+- **the DAC table** at `0x32E2`, 256 entries giving the PSG volumes for
+  registers 8, 9 and 10. With the tone and noise generators switched off
+  (mixer = `0x7F`) those three volumes are simply summed in the analogue
+  mixer, which is how a chip with no sample playback plays an 8-bit sample.
+  It is not quite linear — three 4-bit logarithmic volumes can only
+  approximate a level — and that quantisation is part of the sound.
+
+The gain is calibrated so the two oscillators come out at the same loudness,
+within about 2% RMS, so the switch changes the character and not the volume.
+
+#### The hiss
+
+The ST has two replay routines and picks between them per frame on the hiss
+level alone. They are the same code bar one detail:
+
+- **`opwaves`** (`0x3140`), used when the hiss level is zero. Mixer `0x7F`,
+  so every tone and noise generator is off and all three channels are DAC
+  steps. It writes registers 8, 9 and 10.
+- **`ophiss`** (`0x3288`), used otherwise. Mixer `0x5F`, enabling the noise
+  generator on channel C. It still sums all three wavetable oscillators and
+  still indexes the same DAC table, but it writes only registers 8 and 9 —
+  `MOVEP.L` without the `MOVEP.W` that follows it in `opwaves`. Register 10
+  therefore keeps the frame's hiss level, and channel C plays noise at that
+  volume instead of being the DAC's third step.
+
+So the hiss is not a filtered noise source layered on top; it is one of the
+three channels being taken away from the DAC and handed to the PSG. The
+renderer models it as the hardware does: a 17-bit LFSR with taps at bits 0
+and 3, clocked at `2MHz / 16 / period`. The list only ever asks for periods
+7 to 26, which puts the hiss between 4.8kHz and 17.9kHz — all under Nyquist
+at 44100, so the noise can just run at its real rate. With the tone disabled
+the channel puts out its volume while the noise bit is high and nothing while
+it is low.
+
+Two details do not come from the ST because they cannot:
+
+- **DC.** The PSG sums its three channels onto one pin and the ST's output is
+  AC coupled. A one-pole high pass at about 3.5Hz stands in for that. It also
+  saves picking a mid point by hand, which would otherwise differ between the
+  two replay routines since the hiss path has a noise floor with a mean of its
+  own.
+- **Clipping.** `stspeech.exe` wraps loud frames, because that is what its
+  float-to-int conversion does. The ST cannot: its output is an analogue
+  mixer bounded by construction, so the LUT path saturates instead. On normal
+  input this engages on roughly three samples in a million.
+
+```sh
+cmake -B build -DST_SINE_LUT=OFF   # stspeech.exe's sin() oscillator
+```
 
 ---
 
@@ -201,7 +282,7 @@ which is what the original does.
 | Phoneme list | `phonemes.c` | builds the list, then five passes: substitutions, pitch, joined phonemes, lengths, and lengthening before punctuation |
 | Speech list | `speechlist.c` | interpolates formants and amplitudes across phoneme boundaries into 9-byte frames |
 | Render | `render.c` | frames to PCM |
-| Playback | `audio.c` | PlaySound / ALSA / system player |
+| Playback | `audio.c` | streams the render to the sound card through SDL2 |
 
 `phonemes.def` holds the acoustic definition of all 75 phonemes — three formant
 frequencies and amplitudes, transition times, and lengths. Both `.def` files are
@@ -212,12 +293,16 @@ the table.
 
 ## Building
 
-**CMake** (Linux, macOS, Windows):
+Prebuilt binaries for Windows, Linux and macOS are on the
+[releases](../../releases) page. To build it yourself:
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
+
+**Visual Studio:** *File ▸ Open ▸ Folder* on the repository. VS reads
+`CMakeLists.txt` natively and there is nothing else to set up.
 
 To reproduce `stspeech.exe` instead of the Atari ST — see
 [The two originals disagree](#the-two-originals-disagree) for what changes:
@@ -226,15 +311,50 @@ To reproduce `stspeech.exe` instead of the Atari ST — see
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DST_MATCH_WIN32_BUILD=ON
 ```
 
-Under Visual Studio the same switch is the `ST_MATCH_WIN32_BUILD` preprocessor
-definition.
+### SDL2
 
-**Visual Studio:** open `stspeech.sln`. Both configurations produce
-`Release\stspeech.exe`.
+Playback goes through SDL2, which is the only dependency. CMake uses the SDL2
+installed on the machine if it finds one, and otherwise downloads SDL 2.32.10
+and links it statically — so a bare checkout builds with no preparation. To
+force the second, which is what the release workflow does so the published
+binaries need nothing installed alongside them:
 
-Playback is PlaySound on Windows, ALSA on Linux when it is found at configure
-time, and otherwise whatever WAV player the system has (`afplay`, `aplay`,
-`paplay`, `play`).
+```sh
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DSTSPEECH_BUNDLE_SDL2=ON
+```
+
+Building SDL2 from source on Linux still wants the audio headers present, or
+SDL comes out with nothing but its dummy driver:
+
+```sh
+sudo apt-get install libasound2-dev libpulse-dev libpipewire-0.3-dev
+```
+
+Nothing is linked against them — SDL `dlopen`s whichever is there at run
+time.
+
+If there is no audio device at all, `stspeech` says so once and carries on, so
+`-W` still works on a machine with no sound.
+
+Under WSL, note that `libpulse-dev` is the one that matters: WSLg runs a
+PulseAudio server and sets `PULSE_SERVER` for you, but an SDL built without
+the header falls through to OSS and fails with `dsp: No such audio device`.
+
+### Cross-compiling a Windows exe
+
+`cmake/mingw-w64.cmake` builds `stspeech.exe` from Linux or WSL:
+
+```sh
+sudo apt-get install gcc-mingw-w64-i686        # or -x86-64 for a 64-bit exe
+cmake -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake \
+      -DCMAKE_BUILD_TYPE=Release -DSTSPEECH_BUNDLE_SDL2=ON
+cmake --build build-win --parallel
+```
+
+It defaults to the 32-bit toolchain, which is the one the distributions
+package as `gcc-mingw-w64-i686`; the exe runs on 64-bit Windows too. Pass
+`-DMINGW_TARGET=x86_64-w64-mingw32` for a native 64-bit build. SDL2 and
+libgcc are linked in, so the exe needs nothing beside it.
 
 Off MSVC the build needs `-fsigned-char`; CMake passes it. The transcription
 depends on MSVC's signed plain `char`, and `stplatform.h` fails the build with
@@ -421,6 +541,23 @@ where he left them. He was right about the sound. He was also, unavoidably,
 moving away from the machine. The original form is restored here and his
 reasoning kept alongside it.
 
+### 32-bit builds and x87 excess precision
+
+`render.c` is only sample exact if a `double` behaves like a `double`. On
+32-bit x86 the x87 registers are 80 bits wide, and GCC's default for a
+`-std=gnu*` dialect is `-fexcess-precision=fast`, which lets it hold the
+oscillator phase in a register at extended precision rather than rounding it
+at every step. The sine table then drifts a fraction of an ulp and the odd
+sample lands one LSB out — 13 of 45472 on "Hello world.", which is inaudible
+but not exact.
+
+CMake passes `-fexcess-precision=standard` to fix it. This costs nothing on
+any other target: x86-64, ARM and anything else with SSE or NEON has no excess
+precision to discard, and the generated code is byte for byte the same.
+
+Worth knowing if you build this some other way — a 32-bit build is where the
+project's exactness claims are easiest to lose without noticing.
+
 ### Known limitation
 
 Input long enough to need more than ~1024 frames (about 11 seconds of speech)
@@ -433,20 +570,23 @@ reproducing. Everything below that boundary matches exactly.
 ## Layout
 
 ```
-main.c                     command line front end
-speech.c/.h                pipeline driver
-textrules.c/.h/.def        English text -> phoneme text
-phonemes.c/.h/.def         phoneme text -> phoneme list, and the passes over it
-speechlist.c/.h            phoneme list -> speech list
-render.c/.h                speech list -> PCM
-audio.c/.h                 playback
-sttypes.h                  PPL, PHONEME and SpeakBuff layouts
-stplatform.h               compiler shims
+src/main.c                 command line front end
+src/speech.c/.h            pipeline driver
+src/textrules.c/.h/.def    English text -> phoneme text
+src/phonemes.c/.h/.def     phoneme text -> phoneme list, and the passes over it
+src/speechlist.c/.h        phoneme list -> speech list
+src/render.c/.h            speech list -> PCM, a frame at a time
+src/stwave.h               ST wave and DAC tables (generated, see tools/)
+src/audio.c/.h             SDL2 playback
+src/sttypes.h              PPL, PHONEME and SpeakBuff layouts
+src/stplatform.h           compiler shims
+.github/workflows/         CI, and the release binaries
 original/STSPEECH.TOS      the Atari ST binary itself
 original/STSPEECH.s        Ghidra listing of it, with the author's symbols
 original/STSPEECH_earx.s   older hand-annotated disassembly (Earx-patched copy)
 stspeech/                  stspeech.exe and its decompile, the output reference
 tools/ghidra/              scripts that regenerate original/STSPEECH.s
+tools/extract_st_tables.py lifts src/stwave.h out of STSPEECH.TOS
 ```
 
 Nothing under `original/` or `stspeech/` is compiled. They are the two

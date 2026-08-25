@@ -19,6 +19,7 @@
 #include "textrules.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* Working phoneme list.  PPL_MAX entries are usable, plus room for the
@@ -31,19 +32,22 @@ int gSaveWav;
 static int bEnglishMode = 1;
 
 /* STSPEECH.EXE saves the rendered image before playing it, and plays it
- * whether or not there was anything to say. */
-static void SaveAndPlay(void)
+ * whether or not there was anything to say.  The list is rendered once per
+ * destination rather than kept as PCM in between, which is what keeps the
+ * memory cost flat however long the line is. */
+static void SaveAndPlay(const SpeakBuff *list)
 {
 	if (gSaveWav)
-		StWriteWav("Stspeech.wav");
+		StWriteWav("Stspeech.wav", list, 1);
 
-	StPlayWav(StGetWav(), StGetWavSize());
+	StPlayList(list, 1);
 }
 
 void txt2sp(char *txt)
 {
 	/* Digits and punctuation expand into whole words, so leave room. */
 	char pho[4096];
+	SpeakBuff *frames;
 
 	if ((strlen(txt) == 2) && txt[0] == '.')
 	{
@@ -66,8 +70,7 @@ void txt2sp(char *txt)
 	{
 		static const SpeakBuff none = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 
-		StRenderList(&none, 1);
-		SaveAndPlay();
+		SaveAndPlay(&none);
 		return;
 	}
 
@@ -77,9 +80,12 @@ void txt2sp(char *txt)
 	setlength(Ppl);
 	tweaklength(Ppl);
 
-	BuildListSt(Ppl, Phoneme);
+	frames = BuildListSt(Ppl, Phoneme);
+	if (!frames)
+		return;
 
-	SaveAndPlay();
+	SaveAndPlay(frames);
+	free(frames);
 
 	if (bEnglishMode)
 		puts(pho);

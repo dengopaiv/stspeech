@@ -1,0 +1,134 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            archive: zip
+          - name: linux-x64
+            os: ubuntu-22.04
+            archive: tar
+          - name: macos-universal
+            os: macos-14
+            archive: tar
+            cmake_args: '"-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64"'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # SDL2 dlopens these at run time, but it still needs the headers at
+      # build time to compile the backends in at all.  Without them the
+      # binary would come out with nothing but the dummy audio driver.
+      - name: Install the Linux audio headers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libpulse-dev \
+                                  libpipewire-0.3-dev libsndio-dev
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DSTSPEECH_BUNDLE_SDL2=ON \
+            ${{ matrix.cmake_args }}
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Smoke test
+        env:
+          SDL_AUDIODRIVER: dummy
+        run: |
+          cmake --install build --config Release --prefix "$PWD/stage"
+          cd stage
+          printf 'Hello world.\nq\n' | ./stspeech -W
+
+          # Check the file is a real RIFF image with audio in it, so that a
+          # renderer which quietly produced nothing fails here rather than
+          # shipping.  A correct build gives exactly 90988 bytes for this
+          # line - 44 of header and 45472 samples - which is worth an eye
+          # over the log if it ever changes.
+          test -f Stspeech.wav
+          size=$(wc -c < Stspeech.wav)
+          echo "Stspeech.wav is $size bytes (expected 90988)"
+          test "$size" -gt 1000
+          head -c 4 Stspeech.wav | grep -q RIFF
+          rm Stspeech.wav
+
+      - name: Work out the version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Package
+        run: |
+          name="stspeech-${{ steps.version.outputs.version }}-${{ matrix.name }}"
+          cp README.md LICENSE stage/
+          mkdir -p dist
+
+          if [[ "${{ matrix.archive }}" == "zip" ]]; then
+            (cd stage && 7z a -tzip "../dist/$name.zip" .)
+          else
+            tar -czf "dist/$name.tar.gz" -C stage .
+          fi
+
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -la dist
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            dist/*

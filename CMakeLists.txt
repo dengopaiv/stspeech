@@ -1,22 +1,12 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.16)
 project(stspeech C)
 
 set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
-add_executable(stspeech
-    # front end: text -> phonemes -> speech list
-    main.c
-    speech.c
-    textrules.c
-    phonemes.c
-    speechlist.c
-
-    # audio
-    render.c
-    audio.c
-)
-
-target_include_directories(stspeech PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
 
 # The two originals disagree on a couple of pronunciation rules - soft G most
 # audibly.  The default follows the Atari ST; turn this on to reproduce
@@ -24,30 +14,146 @@ target_include_directories(stspeech PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 option(ST_MATCH_WIN32_BUILD
        "Match STSPEECH.EXE rather than the Atari ST original" OFF)
 
+# Which oscillator the renderer runs.  ON uses the Atari ST's own wave table,
+# lifted from STSPEECH.TOS; OFF uses stspeech.exe's runtime sin() table, which
+# is sample exact against STSPEECH.EXE.  See "Two oscillators" in the README.
+option(ST_SINE_LUT
+       "Use the Atari ST's wave table rather than stspeech.exe's sin() table" ON)
+
+# Build SDL2 from source and link it statically rather than using whatever is
+# installed.  This is what the release workflow does, so that the binaries it
+# publishes do not need SDL2 present on the machine that runs them.
+option(STSPEECH_BUNDLE_SDL2
+       "Download and statically link SDL2 instead of using the system one" OFF)
+
+set(SDL2_RELEASE 2.32.10)
+set(SDL2_SHA256 5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165)
+
+# ------------------------------------------------------------------
+# SDL2
+# ------------------------------------------------------------------
+
+set(ST_SDL2_TARGET "")
+
+if(NOT STSPEECH_BUNDLE_SDL2)
+    find_package(SDL2 CONFIG QUIET)
+
+    if(TARGET SDL2::SDL2)
+        set(ST_SDL2_TARGET SDL2::SDL2)
+    elseif(TARGET SDL2::SDL2-static)
+        set(ST_SDL2_TARGET SDL2::SDL2-static)
+    elseif(SDL2_FOUND)
+        # An older config package that only sets the variables.
+        add_library(stspeech_sdl2 INTERFACE)
+        target_include_directories(stspeech_sdl2 INTERFACE ${SDL2_INCLUDE_DIRS})
+        target_link_libraries(stspeech_sdl2 INTERFACE ${SDL2_LIBRARIES})
+        set(ST_SDL2_TARGET stspeech_sdl2)
+    else()
+        find_package(PkgConfig QUIET)
+
+        if(PKG_CONFIG_FOUND)
+            pkg_check_modules(SDL2PC QUIET IMPORTED_TARGET sdl2)
+
+            if(TARGET PkgConfig::SDL2PC)
+                set(ST_SDL2_TARGET PkgConfig::SDL2PC)
+            endif()
+        endif()
+    endif()
+
+    if(ST_SDL2_TARGET)
+        message(STATUS "Using the system SDL2 (${ST_SDL2_TARGET})")
+    else()
+        message(STATUS "No system SDL2 found - building it from source")
+    endif()
+endif()
+
+if(NOT ST_SDL2_TARGET)
+    include(FetchContent)
+
+    # Audio, threads and timers are all this needs; the rest of SDL is just
+    # build time.
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    set(SDL_STATIC_PIC ON CACHE BOOL "" FORCE)
+    set(SDL_TEST OFF CACHE BOOL "" FORCE)
+    set(SDL2_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+    set(SDL2_DISABLE_UNINSTALL ON CACHE BOOL "" FORCE)
+    set(SDL_VIDEO OFF CACHE BOOL "" FORCE)
+    set(SDL_RENDER OFF CACHE BOOL "" FORCE)
+    set(SDL_JOYSTICK OFF CACHE BOOL "" FORCE)
+    set(SDL_HAPTIC OFF CACHE BOOL "" FORCE)
+    set(SDL_HIDAPI OFF CACHE BOOL "" FORCE)
+    set(SDL_SENSOR OFF CACHE BOOL "" FORCE)
+    set(SDL_POWER OFF CACHE BOOL "" FORCE)
+    set(SDL_LOCALE OFF CACHE BOOL "" FORCE)
+
+    FetchContent_Declare(SDL2
+        URL https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_RELEASE}/SDL2-${SDL2_RELEASE}.tar.gz
+        URL_HASH SHA256=${SDL2_SHA256})
+
+    FetchContent_MakeAvailable(SDL2)
+
+    set(ST_SDL2_TARGET SDL2::SDL2-static)
+endif()
+
+# ------------------------------------------------------------------
+# stspeech
+# ------------------------------------------------------------------
+
+add_executable(stspeech
+    # front end: text -> phonemes -> speech list
+    src/main.c
+    src/speech.c
+    src/textrules.c
+    src/phonemes.c
+    src/speechlist.c
+
+    # audio
+    src/render.c
+    src/audio.c
+)
+
+target_include_directories(stspeech PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(stspeech PRIVATE ${ST_SDL2_TARGET})
+
 if(ST_MATCH_WIN32_BUILD)
     target_compile_definitions(stspeech PRIVATE ST_MATCH_WIN32_BUILD)
 endif()
 
+target_compile_definitions(stspeech PRIVATE ST_SINE_LUT=$<BOOL:${ST_SINE_LUT}>)
+
 if(MSVC)
     target_compile_definitions(stspeech PRIVATE _CRT_SECURE_NO_WARNINGS)
-    target_link_libraries(stspeech PRIVATE winmm)
+
+    # Statically linked SDL2 pulls in the C runtime, so match it.
+    if(STSPEECH_BUNDLE_SDL2 OR TARGET SDL2::SDL2-static)
+        set_property(TARGET stspeech PROPERTY
+                     MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    endif()
 else()
     # The 68000 transcription assumes MSVC's signed plain char.
     target_compile_options(stspeech PRIVATE -fsigned-char)
+
+    #
+    # render.c is only sample exact if a double behaves like a double.  On
+    # 32-bit x86 the x87 registers are 80 bits wide, and GCC's default for a
+    # -std=gnu* dialect is -fexcess-precision=fast, which lets it keep the
+    # oscillator phase in a register at extended precision instead of rounding
+    # it at every step.  That drifts from what the original computes and comes
+    # out as the odd sample off by one.
+    #
+    # Asking for ISO C semantics costs nothing anywhere else: on x86-64, ARM
+    # and any other SSE/NEON target there is no excess precision to discard
+    # and the generated code is identical.
+    #
+    include(CheckCCompilerFlag)
+    check_c_compiler_flag(-fexcess-precision=standard ST_HAVE_EXCESS_PRECISION)
+
+    if(ST_HAVE_EXCESS_PRECISION)
+        target_compile_options(stspeech PRIVATE -fexcess-precision=standard)
+    endif()
+
     target_link_libraries(stspeech PRIVATE m)
 endif()
 
-if(UNIX AND NOT APPLE)
-    # Play through ALSA when it is available, otherwise fall back to whatever
-    # WAV player the system provides.
-    find_path(ALSA_INCLUDE_DIR alsa/asoundlib.h)
-    find_library(ALSA_LIBRARY asound)
-
-    if(ALSA_INCLUDE_DIR AND ALSA_LIBRARY)
-        target_compile_definitions(stspeech PRIVATE ST_USE_ALSA)
-        target_include_directories(stspeech PRIVATE ${ALSA_INCLUDE_DIR})
-        target_link_libraries(stspeech PRIVATE ${ALSA_LIBRARY})
-    else()
-        message(STATUS "ALSA not found - using an external WAV player")
-    endif()
-endif()
+install(TARGETS stspeech RUNTIME DESTINATION .)
