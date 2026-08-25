@@ -6,6 +6,7 @@
 
 #include "audio.h"
 #include "speech.h"
+#include "version.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -14,7 +15,7 @@ static const char *kBanner = "MC68000/AY-3-8910 SPEECH SYNTHERSIZER V:2.0\n"
                              "Copyright 1986 A.D.BEVERIDGE & M.N.DAY\n"
                              "ALL RIGHTS RESERVED.\n";
 
-static const char *kAbout = "Atari Speech Synthesizer\n"
+static const char *kAbout = "Atari Speech Synthesizer " ST_VERSION "\n"
                             "Synthesizer by A.D.Beveridge & M.N.Day\n\n";
 
 static const char *kUsage = " [Arguments] \n"

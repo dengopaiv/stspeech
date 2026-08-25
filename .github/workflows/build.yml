@@ -3,7 +3,6 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -16,8 +15,50 @@ defaults:
     shell: bash
 
 jobs:
+  # ------------------------------------------------------------------
+  # The version comes out of src/version.h and nowhere else.  Reading it
+  # once here keeps the build and release jobs agreeing on it.
+  # ------------------------------------------------------------------
+  version:
+    name: version
+    runs-on: ubuntu-latest
+
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      tag: ${{ steps.read.outputs.tag }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read ST_VERSION
+        id: read
+        run: |
+          file=src/version.h
+
+          version=$(sed -n \
+            's/^[[:space:]]*#[[:space:]]*define[[:space:]]\+ST_VERSION[[:space:]]\+"\([^"]\+\)".*/\1/p' \
+            "$file" | head -1)
+
+          if [[ -z "$version" ]]; then
+            echo "::error file=$file::no ST_VERSION define found"
+            exit 1
+          fi
+
+          # Refuse to tag something that is not a version number, rather than
+          # creating a tag nobody can make sense of later.
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error file=$file::ST_VERSION \"$version\" is not MAJOR.MINOR.PATCH"
+            exit 1
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "**ST_VERSION \`$version\`** -> tag \`v$version\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # ------------------------------------------------------------------
   build:
     name: ${{ matrix.name }}
+    needs: version
     runs-on: ${{ matrix.os }}
 
     strategy:
@@ -64,6 +105,11 @@ jobs:
         run: |
           cmake --install build --config Release --prefix "$PWD/stage"
           cd stage
+
+          # The binary must agree with the version we are about to tag with.
+          ./stspeech -V < /dev/null | head -1
+          ./stspeech -V < /dev/null | grep -q '${{ needs.version.outputs.version }}'
+
           printf 'Hello world.\nq\n' | ./stspeech -W
 
           # Check the file is a real RIFF image with audio in it, so that a
@@ -78,18 +124,9 @@ jobs:
           head -c 4 Stspeech.wav | grep -q RIFF
           rm Stspeech.wav
 
-      - name: Work out the version
-        id: version
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Package
         run: |
-          name="stspeech-${{ steps.version.outputs.version }}-${{ matrix.name }}"
+          name="stspeech-${{ needs.version.outputs.version }}-${{ matrix.name }}"
           cp README.md LICENSE stage/
           mkdir -p dist
 
@@ -107,10 +144,15 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # ------------------------------------------------------------------
+  # Tags the commit with the version and publishes the binaries.  Pushing
+  # main without touching ST_VERSION is not an error: the tag moves to the
+  # new commit and the archives on the release are replaced.
+  # ------------------------------------------------------------------
   release:
     name: release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, build]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
 
     permissions:
@@ -122,13 +164,38 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Publish
+      - name: Tag and publish ${{ needs.version.outputs.tag }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
           ls -la dist
-          gh release create "$GITHUB_REF_NAME" \
-            --title "$GITHUB_REF_NAME" \
-            --generate-notes \
-            dist/*
+
+          # Point the tag at this commit, creating it if it is new and moving
+          # it if the version has not changed since the last push.
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "$TAG exists - moving it to $GITHUB_SHA"
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" \
+              -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          else
+            echo "creating $TAG at $GITHUB_SHA"
+            gh api -X POST "repos/$GH_REPO/git/refs" \
+              -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+
+          # Then the release itself: new one, or replace the binaries on the
+          # one already there.  The archive names are fixed by the version, so
+          # --clobber overwrites rather than piling up duplicates.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "replacing the binaries on release $TAG"
+            gh release upload "$TAG" dist/* --clobber
+          else
+            echo "creating release $TAG"
+            gh release create "$TAG" \
+              --title "$TAG" \
+              --generate-notes \
+              dist/*
+          fi
+
+          echo "**Published \`$TAG\`**" >> "$GITHUB_STEP_SUMMARY"

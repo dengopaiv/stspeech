@@ -294,7 +294,12 @@ the table.
 ## Building
 
 Prebuilt binaries for Windows, Linux and macOS are on the
-[releases](../../releases) page. To build it yourself:
+[releases](../../releases) page, published by the workflow in
+`.github/workflows/`. The version comes from `ST_VERSION` in `src/version.h`
+and nowhere else: CMake parses it, `-V` prints it, and the workflow tags the
+commit with it. Bumping that one line is what cuts a release; pushing main
+without touching it moves the tag to the new commit and replaces the binaries
+on the existing release. To build it yourself:
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -577,6 +582,7 @@ src/phonemes.c/.h/.def     phoneme text -> phoneme list, and the passes over it
 src/speechlist.c/.h        phoneme list -> speech list
 src/render.c/.h            speech list -> PCM, a frame at a time
 src/stwave.h               ST wave and DAC tables (generated, see tools/)
+src/version.h              ST_VERSION, which the release workflow tags with
 src/audio.c/.h             SDL2 playback
 src/sttypes.h              PPL, PHONEME and SpeakBuff layouts
 src/stplatform.h           compiler shims

@@ -1,5 +1,29 @@
 cmake_minimum_required(VERSION 3.16)
-project(stspeech C)
+
+# The version lives in src/version.h and nowhere else; the release workflow
+# reads the same define.  Only the numeric part goes to project(), which will
+# not accept a pre-release suffix.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/version.h" ST_VERSION_HEADER)
+string(REGEX MATCH "#[ \t]*define[ \t]+ST_VERSION[ \t]+\"([^\"]+)\""
+       ST_VERSION_MATCH "${ST_VERSION_HEADER}")
+set(STSPEECH_VERSION "${CMAKE_MATCH_1}")
+
+if(NOT STSPEECH_VERSION)
+    message(FATAL_ERROR "no ST_VERSION define found in src/version.h")
+endif()
+
+string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" STSPEECH_VERSION_NUMERIC
+       "${STSPEECH_VERSION}")
+
+if(NOT STSPEECH_VERSION_NUMERIC)
+    message(FATAL_ERROR
+            "ST_VERSION \"${STSPEECH_VERSION}\" in src/version.h is not "
+            "MAJOR.MINOR.PATCH")
+endif()
+
+project(stspeech VERSION ${STSPEECH_VERSION_NUMERIC} LANGUAGES C)
+
+message(STATUS "stspeech ${STSPEECH_VERSION}")
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
