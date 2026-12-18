@@ -233,11 +233,22 @@ so they cannot meet another add-on's module of the same name in
 | Pitch | 50 | 0.5× (an octave down) | 1.0 | 2.0× |
 | Inflection | 50 | 0 (monotone) | 1.0 | 2.0 |
 | Volume | 100 | 0 | 0.5 | 1.0 |
-| Read numbers as words | off | | | |
+| Read numbers as words | **on** | | | |
+
+Read numbers as words is on in the add-on and off in the GUI. The GUI is
+for hearing the original, which reads "1986" as "one nine eight six". The
+add-on is for everyday reading, and there the head directory counts a number
+read digit by digit as a defect (`CLAUDE.md` §3; `TASKS.md` records the same
+fault in AmigaNarrator, where "1,000" reads as "one, zero"). The switch only
+changes the words handed to the engine (`python/stspeech_numbers.py`: free-
+standing numbers only, so "520ST", "1st" and "10th" still reach the rules
+written for them), never how they are said. With it off the add-on speaks
+numbers exactly as the original.
 
 The curves are geometric (rate is 0.5 · 2^(r/50) below 50 and 3^((r−50)/50)
 above; pitch is 2^((p−50)/50)) so every step sounds about the same size. At
-the defaults every factor is exactly 1.0 and the add-on speaks the original.
+the defaults every factor is exactly 1.0 and the add-on speaks the original
+(numbers aside, as above).
 
 NVDA's own `VolumeSetting()` declares a default of 50 (read from NVDA
 2026.3.3's `synthDriverHandler` bytecode: `NumericDriverSetting`'s default is
@@ -344,7 +355,8 @@ off) are exactly 1.0 in the library; NVDA's defaults speak the original byte
 for byte; index marks 1, 2, 3 arrive in order and `synthDoneSpeaking` once;
 NVDA's capital commands ask for 80 then 50 and the text after the capital is
 at base pitch, also in the next utterance; rate 100 is 2.93× and rate 0 is
-0.50×; pitch, inflection, volume and numbers-as-words match the library;
+0.50×; pitch, inflection, volume and numbers-as-words match the library,
+and numbers-as-words is on by default and off gives the original's digits;
 spelled "a" is EY; a 100 ms break is 4410 samples; cancel in the middle of a
 long utterance stops it (3528 of 1124216 bytes had gone out) and the next
 utterance is clean.

@@ -20,7 +20,8 @@ What it checks:
 * a capital letter's pitch command is undone by the command that closes it,
   so the text after the capital is byte-identical to text at base pitch;
 * cancel stops the audio and the next utterance starts clean;
-* rate, pitch, inflection, volume and numbers-as-words do what they say;
+* rate, pitch, inflection, volume and numbers-as-words do what they say,
+  and numbers-as-words is on by default;
 * spelled letters use the original's letter names ("a" is EY, not AE);
 * the declared settings default to the original voice in NVDA's terms.
 
@@ -269,7 +270,8 @@ def main():
     defaults = {s.id: s.defaultVal for s in mod.SynthDriver.supportedSettings
                 if hasattr(s, "defaultVal")}
     check(defaults.get("rate") == 50 and defaults.get("pitch") == 50
-          and defaults.get("inflection") == 50 and defaults.get("volume") == 100,
+          and defaults.get("inflection") == 50 and defaults.get("volume") == 100
+          and defaults.get("numbersAsWords") is True,
           f"setting defaults {defaults}")
     check(mod.rate_factor(50) == mod.pitch_factor(50) == mod.inflection_factor(50)
           == mod.volume_factor(100) == 1.0, "and they are exactly 1.0 in the library")
@@ -323,12 +325,12 @@ def main():
     check(pcm == render("Hello.", volume=0.5), "volume 50 is half")
 
     pcm = say(["Room 1986."])[0]
-    check(pcm == render("Room 1986."), "numbers are read as digits by default")
-    synth.numbersAsWords = True
-    pcm = say(["Room 1986."])[0]
-    synth.numbersAsWords = False
     check(pcm == render("Room one thousand nine hundred and eighty six."),
-          "and as words when asked")
+          "numbers are read as words by default")
+    synth.numbersAsWords = False
+    pcm = say(["Room 1986."])[0]
+    synth.numbersAsWords = True
+    check(pcm == render("Room 1986."), "and digit by digit, as the original, when switched off")
 
     # -- spelling ---------------------------------------------------------------
     pcm = say([commands.CharacterModeCommand(True), "a", commands.CharacterModeCommand(False)])[0]

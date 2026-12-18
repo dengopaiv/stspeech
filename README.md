@@ -406,7 +406,7 @@ of 1.0 the library's audio is byte for byte what `stspeech -W` writes;
   64-bit file.
 - **`nvda/`**, an NVDA add-on, `stspeechAtari`, for 64-bit NVDA 2026.1 and
   later. At NVDA's default rate, pitch and inflection it is the original
-  voice.
+  voice; only numbers differ, read as words unless that is switched off.
 
 ```sh
 cmake -B build/x64 -A x64 && cmake --build build/x64 --config Release

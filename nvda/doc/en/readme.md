@@ -8,7 +8,7 @@ the sound chip's own hiss.
 ## What you hear
 
 At NVDA's default rate, pitch and inflection (50) and volume 100, every line
-is spoken exactly as the original program speaks it: the same pronunciation
+is spoken exactly as the original program speaks it (numbers apart: see below): the same pronunciation
 rules, the same melody into a full stop or question mark, the same samples.
 The settings move away from that:
 
@@ -21,9 +21,9 @@ The settings move away from that:
 
 Rate does not change the pitch, and pitch does not change the rate.
 
-**Read numbers as words** (off by default) says "1986" as "one thousand nine
-hundred and eighty six". Off, numbers are read one digit at a time, as the
-original program does.
+**Read numbers as words** (on by default) says "1986" as "one thousand nine
+hundred and eighty six". Turn it off to hear numbers read one digit at a time,
+as the original program reads them. It changes the words, not the voice.
 
 Capital letters are announced with a higher pitch, as NVDA asks, and spelled
 letters use the original program's own letter names.

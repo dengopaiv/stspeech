@@ -134,13 +134,17 @@ class SynthDriver(BaseSynthDriver):
 			defaultVal=100,
 			normalStep=5,
 		),
-		# Translators: a setting.  Off, numbers are read digit by digit, as
-		# the 1986 program does; on, 1986 is "one thousand nine hundred...".
+		# Translators: a setting.  On, 1986 is "one thousand nine hundred
+		# and eighty six"; off, numbers are read digit by digit, as the 1986
+		# program does.  On by default here, unlike in the GUI: for everyday
+		# reading "1,000" as "one, zero zero zero" is a defect (head
+		# CLAUDE.md section 3, and TASKS.md on AmigaNarrator).  It changes
+		# the words the engine is given, never the voice.
 		BooleanDriverSetting(
 			"numbersAsWords",
 			_("Read &numbers as words"),
 			availableInSettingsRing=True,
-			defaultVal=False,
+			defaultVal=True,
 		),
 	)
 	supportedCommands = {
@@ -164,7 +168,7 @@ class SynthDriver(BaseSynthDriver):
 			"pitch": 50,
 			"inflection": 50,
 			"volume": 100,
-			"numbersAsWords": False,
+			"numbersAsWords": True,
 		}
 		self._voice = "original"
 		self._gen = 0
