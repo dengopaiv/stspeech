@@ -38,7 +38,8 @@ lessons recorded in TechnoBeach's tests, named where they apply below.
 | `tools/build_addon.py` | Clean build, all checks, `dist/stspeechAtari-<version>.nvda-addon` and `dist/stspeech_gui.exe`. |
 
 Everything new is MIT, the repository's licence, with Ben Baker's copyright
-notice kept in `LICENSE` and shipped in the add-on as `LICENSE.txt`.
+notice kept in `LICENSE` and shipped in the add-on as `LICENSE.txt`. `NOTICE.md`
+names who made each part of the repository and on what terms.
 
 ## 3. The library
 
