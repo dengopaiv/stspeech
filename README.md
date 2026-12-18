@@ -388,6 +388,41 @@ speaks the character.
 
 ---
 
+## GUI and NVDA add-on
+
+*Added on the `nvda-gui` branch of `dengopaiv/stspeech` (2026-12-18). The full
+account, with how each piece was checked, is
+[docs/nvda-and-gui.md](docs/nvda-and-gui.md).*
+
+The engine also builds as a shared library, `stspeech_api`
+(`src/stspeech_api.h`): a queue of text, phonemes, pauses and index marks,
+rendered in blocks, with rate, pitch, inflection and volume. At their default
+of 1.0 the library's audio is byte for byte what `stspeech -W` writes;
+`tools/test_api.py` checks that on fifteen lines. Two front ends use it:
+
+- **`gui/stspeech_gui.py`**, a wxPython window: type English or phonemes,
+  speak, stop, see the phonemes, save a WAV. Standard controls throughout, so
+  it works with a screen reader. `dist/stspeech_gui.exe` is the same as one
+  64-bit file.
+- **`nvda/`**, an NVDA add-on, `stspeechAtari`, for 64-bit NVDA 2026.1 and
+  later. At NVDA's default rate, pitch and inflection it is the original
+  voice.
+
+```sh
+cmake -B build/x64 -A x64 && cmake --build build/x64 --config Release
+python gui/stspeech_gui.py
+python tools/build_addon.py     # dist/stspeechAtari-<version>.nvda-addon and the GUI exe
+```
+
+Rate is done by scaling the phoneme lengths before the speech list is built,
+and pitch by rewriting each frame's period afterwards, so that neither changes
+the other and no phoneme ever loses its last frame. Long input is cut into
+lines the original could have read, at sentence ends where possible, because
+the original abandons a line of more than 256 phonemes. Neither front end has
+yet been used with NVDA by a person.
+
+---
+
 ## Accuracy
 
 Two references, and the build chooses which one it follows. The default is the
@@ -593,6 +628,13 @@ original/STSPEECH_earx.s   older hand-annotated disassembly (Earx-patched copy)
 stspeech/                  stspeech.exe and its decompile, the output reference
 tools/ghidra/              scripts that regenerate original/STSPEECH.s
 tools/extract_st_tables.py lifts src/stwave.h out of STSPEECH.TOS
+src/stspeech_api.c/.h      the engine as a library, for gui/ and nvda/
+python/                    ctypes binding, optional numbers-as-words
+gui/                       wxPython GUI and its PyInstaller spec
+nvda/                      the NVDA add-on's driver, manifest and readme
+tools/test_*.py            library, GUI and add-on checks
+tools/build_addon.py       clean build, checks, the .nvda-addon and GUI exe
+docs/nvda-and-gui.md       how all of that works and was checked
 ```
 
 Nothing under `original/` or `stspeech/` is compiled. They are the two
@@ -657,3 +699,5 @@ taken down, please get in touch.
   going back to the 68000 disassembly for the half that mattered most.
 - **[Ben Baker](https://github.com/benbaker76)** — `DSSpeech`, tracking the
   source down, and this restoration.
+- **dengopaiv** — the library interface, the GUI and the NVDA add-on
+  (`nvda-gui` branch), written with Claude.

@@ -27,3 +27,6 @@ Stspeech.wav
 # Not build output: the reference binaries under original/ and stspeech/ are
 # deliberately tracked, and *.exe above would otherwise catch stspeech.exe.
 !stspeech/stspeech.exe
+
+# Python
+__pycache__/

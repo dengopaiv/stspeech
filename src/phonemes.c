@@ -160,8 +160,11 @@ int convert(char *in, PPL *buffer)
 		if (p >= pho_end)
 			return -1; /* no phoneme for this character */
 
+		/* BUFFER full.  The ST abandons the line here just as it does for
+		 * a bad character; the distinct code only lets stspeech_api.c tell
+		 * "too long, cut it" from "unspeakable".  speech.c tests != 0. */
 		if (ppl >= buffer + PPL_MAX)
-			return -1; /* BUFFER full */
+			return CONVERT_FULL;
 	}
 
 	/* Every utterance ends with a Q, then the terminator. */

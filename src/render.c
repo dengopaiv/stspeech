@@ -220,7 +220,7 @@ static int LoadFrame(StRender *r)
 
 	/* Stop before running past the end of the original's PCM area. */
 	if (r->emitted + (unsigned long)samples * (unsigned long)r->repeat >=
-	    (unsigned long)ST_MAX_SAMPLES)
+	    r->maxSamples)
 		return 0;
 
 	hissLevel = kAyVolume[rec[1] & 0x0F];
@@ -442,6 +442,7 @@ void StRenderInit(StRender *r, const SpeakBuff *list, int repeat)
 
 	r->state = (list && r->rec[0]) ? ST_STATE_FRAMES : ST_STATE_TAIL;
 	r->tailLeft = ST_TAIL_SAMPLES;
+	r->maxSamples = (unsigned long)ST_MAX_SAMPLES;
 }
 
 size_t StRenderRead(StRender *r, short *out, size_t maxSamples)
@@ -477,7 +478,7 @@ size_t StRenderRead(StRender *r, short *out, size_t maxSamples)
 		{
 			/* Trailing silence, clamped to whatever room the original's PCM
 			 * area would have had left. */
-			unsigned long headroom = (unsigned long)ST_MAX_SAMPLES - r->emitted;
+			unsigned long headroom = r->maxSamples - r->emitted;
 
 			if (r->tailLeft > headroom)
 				r->tailLeft = headroom;

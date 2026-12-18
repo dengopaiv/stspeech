@@ -63,6 +63,12 @@ extern "C"
 
 		unsigned long emitted;  /* samples handed out so far      */
 		unsigned long tailLeft; /* trailing silence still to come */
+
+		/* Where the utterance is cut off.  StRenderInit sets it to the size
+		 * of the original's PCM area; a caller that renders a speech list
+		 * it has stretched (stspeech_api.c, for a slower rate) raises it
+		 * after StRenderInit and before the first StRenderRead. */
+		unsigned long maxSamples;
 		int state;
 
 		short buf[ST_MAX_FRAME_SAMPLES];

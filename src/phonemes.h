@@ -44,7 +44,13 @@ extern PPL *Maxppl;
 /* The phoneme table, built from phonemes.def. */
 extern PHONEME Phoneme[];
 
-/* Returns 0 on success, non-zero if the line cannot be spoken. */
+/*
+ * Returns 0 on success, non-zero if the line cannot be spoken:
+ * CONVERT_FULL if it was abandoned because BUFFER filled up, another
+ * negative value for a character with no phoneme or a misplaced marker.
+ */
+#define CONVERT_FULL (-4)
+
 int convert(char *in, PPL *buffer);
 
 void dotrans(PPL *buffer);

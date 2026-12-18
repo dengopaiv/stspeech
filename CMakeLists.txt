@@ -181,3 +181,63 @@ else()
 endif()
 
 install(TARGETS stspeech RUNTIME DESTINATION .)
+
+# ------------------------------------------------------------------
+# stspeech_api: the engine as a shared library, for gui/ and nvda/
+# ------------------------------------------------------------------
+#
+# The same pipeline as the program above minus main.c, speech.c and the SDL
+# playback, plus src/stspeech_api.c in front of it.  No SDL: the caller
+# plays the audio.  See src/stspeech_api.h and docs/nvda-and-gui.md.
+#
+# It honours ST_MATCH_WIN32_BUILD and ST_SINE_LUT exactly as the program
+# does, so a library and a program built from one configuration say every
+# line the same way - tools/test_api.py checks that byte for byte.
+option(STSPEECH_BUILD_API
+       "Build the stspeech_api shared library used by the GUI and the NVDA add-on" ON)
+
+if(STSPEECH_BUILD_API)
+    add_library(stspeech_api SHARED
+        src/stspeech_api.c
+        src/textrules.c
+        src/phonemes.c
+        src/speechlist.c
+        src/render.c
+    )
+
+    target_include_directories(stspeech_api PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+    # The library is new code, so it gets the house standard; the engine
+    # sources it compiles are C99 and build unchanged as C17.
+    set_target_properties(stspeech_api PROPERTIES
+        C_STANDARD 17
+        C_STANDARD_REQUIRED ON
+        C_VISIBILITY_PRESET hidden
+        PREFIX "")
+
+    if(ST_MATCH_WIN32_BUILD)
+        target_compile_definitions(stspeech_api PRIVATE ST_MATCH_WIN32_BUILD)
+    endif()
+
+    target_compile_definitions(stspeech_api PRIVATE
+        ST_SINE_LUT=$<BOOL:${ST_SINE_LUT}>)
+
+    if(MSVC)
+        target_compile_definitions(stspeech_api PRIVATE _CRT_SECURE_NO_WARNINGS)
+
+        # The C runtime goes inside the DLL, so neither NVDA nor Python has
+        # to supply a matching one.
+        set_property(TARGET stspeech_api PROPERTY
+                     MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    else()
+        target_compile_options(stspeech_api PRIVATE -fsigned-char)
+
+        if(ST_HAVE_EXCESS_PRECISION)
+            target_compile_options(stspeech_api PRIVATE -fexcess-precision=standard)
+        endif()
+
+        target_link_libraries(stspeech_api PRIVATE m)
+    endif()
+
+    install(TARGETS stspeech_api RUNTIME DESTINATION . LIBRARY DESTINATION .)
+endif()
