@@ -440,6 +440,19 @@ void StRenderInit(StRender *r, const SpeakBuff *list, int repeat)
 	r->noise = 0x1234567u;
 	r->lfsr = 1u; /* the PSG's LFSR never sits at zero */
 
+#if ST_SINE_LUT
+	/*
+	 * Start the DC blocker as if the DAC had been sitting at its resting
+	 * level, which is what the hardware does before it speaks and is not
+	 * zero: a wave sum of 0 still plays at about one unit.  Left at zero the
+	 * blocker takes the first sample for a jump of that whole unit, and the
+	 * line opens with a thump of more than half of full scale that takes a
+	 * fifth of a second to die away.  See docs/clicks.md.
+	 */
+	r->dcIn = -((double)kAyVolume[kStDacVol[0][0]] +
+	            kAyVolume[kStDacVol[0][1]] + kAyVolume[kStDacVol[0][2]]);
+#endif
+
 	r->state = (list && r->rec[0]) ? ST_STATE_FRAMES : ST_STATE_TAIL;
 	r->tailLeft = ST_TAIL_SAMPLES;
 	r->maxSamples = (unsigned long)ST_MAX_SAMPLES;
