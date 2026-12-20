@@ -62,7 +62,6 @@
  * rest of the repository (LICENSE).
  */
 
-#define STSPEECH_API_BUILD
 #include "stspeech_api.h"
 
 #include "phonemes.h"

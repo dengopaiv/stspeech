@@ -256,7 +256,8 @@ Two details do not come from the ST because they cannot:
   AC coupled. A one-pole high pass at about 3.5Hz stands in for that. It also
   saves picking a mid point by hand, which would otherwise differ between the
   two replay routines since the hiss path has a noise floor with a mean of its
-  own.
+  own. It starts each line from the DAC's resting level, so that a line opens
+  from silence ([docs/clicks.md](docs/clicks.md)).
 - **Clipping.** `stspeech.exe` wraps loud frames, because that is what its
   float-to-int conversion does. The ST cannot: its output is an analogue
   mixer bounded by construction, so the LUT path saturates instead. On normal
@@ -390,7 +391,7 @@ speaks the character.
 
 ## GUI and NVDA add-on
 
-*Added on the `nvda-gui` branch of `dengopaiv/stspeech` (2026-12-18). The full
+*Added in the fork `dengopaiv/stspeech` (2026-12-18, the native GUI 2026-12-20). The full
 account, with how each piece was checked, is
 [docs/nvda-and-gui.md](docs/nvda-and-gui.md).*
 
@@ -398,20 +399,21 @@ The engine also builds as a shared library, `stspeech_api`
 (`src/stspeech_api.h`): a queue of text, phonemes, pauses and index marks,
 rendered in blocks, with rate, pitch, inflection and volume. At their default
 of 1.0 the library's audio is byte for byte what `stspeech -W` writes;
-`tools/test_api.py` checks that on fifteen lines. Two front ends use it:
+`tools/test_api.py` checks that on fifteen lines. Two front ends are built on it:
 
-- **`gui/stspeech_gui.py`**, a wxPython window: type English or phonemes,
-  speak, stop, see the phonemes, save a WAV. Standard controls throughout, so
-  it works with a screen reader. `dist/stspeech_gui.exe` is the same as one
-  64-bit file.
+- **`gui-native/`**, a Windows program, `stspeech_gui.exe`: type English or
+  phonemes, speak, stop, see the phonemes, save a WAV. Standard Windows
+  controls throughout, for screen readers. One 64-bit file with the engine
+  inside, and nothing to install. (The wxPython GUI it replaced is in
+  `archive/python-gui/` and is no longer used.)
 - **`nvda/`**, an NVDA add-on, `stspeechAtari`, for 64-bit NVDA 2026.1 and
   later. At NVDA's default rate, pitch and inflection it is the original
   voice; only numbers differ, read as words unless that is switched off.
 
 ```sh
 cmake -B build/x64 -A x64 && cmake --build build/x64 --config Release
-python gui/stspeech_gui.py
-python tools/build_addon.py     # dist/stspeechAtari-<version>.nvda-addon and the GUI exe
+build/x64/Release/stspeech_gui.exe
+python tools/build_addon.py     # checks everything; add-on and GUI in dist/
 ```
 
 Rate is done by scaling the phoneme lengths before the speech list is built,
@@ -420,6 +422,9 @@ the other and no phoneme ever loses its last frame. Long input is cut into
 lines the original could have read, at sentence ends where possible, because
 the original abandons a line of more than 256 phonemes. Neither front end has
 yet been used with NVDA by a person.
+
+What the renderer does about clicks, and the thump at the start of every line
+that was found and fixed on the way, is in [docs/clicks.md](docs/clicks.md).
 
 ---
 
@@ -628,13 +633,17 @@ original/STSPEECH_earx.s   older hand-annotated disassembly (Earx-patched copy)
 stspeech/                  stspeech.exe and its decompile, the output reference
 tools/ghidra/              scripts that regenerate original/STSPEECH.s
 tools/extract_st_tables.py lifts src/stwave.h out of STSPEECH.TOS
-src/stspeech_api.c/.h      the engine as a library, for gui/ and nvda/
-python/                    ctypes binding, optional numbers-as-words
-gui/                       wxPython GUI and its PyInstaller spec
+src/stspeech_api.c/.h      the engine as a library, for gui-native/ and nvda/
+src/stspeech_numbers.c     optional numbers-as-words, for the GUI
+gui-native/                the Windows GUI, C++ and a dialog resource
+python/                    ctypes binding and numbers-as-words, for nvda/
 nvda/                      the NVDA add-on's driver, manifest and readme
 tools/test_*.py            library, GUI and add-on checks
 tools/build_addon.py       clean build, checks, the .nvda-addon and GUI exe
+tools/measure_clicks.py    the numbers in docs/clicks.md
 docs/nvda-and-gui.md       how all of that works and was checked
+docs/clicks.md             clicks, here and in TechnoBeach
+archive/python-gui/        the retired wxPython GUI
 ```
 
 Nothing under `original/` or `stspeech/` is compiled. They are the two

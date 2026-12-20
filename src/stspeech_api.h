@@ -1,6 +1,6 @@
 /*
  * stspeech_api.h - the synthesiser as a library, for front ends that are not
- * the command line: the wxPython GUI in gui/ and the NVDA add-on in nvda/.
+ * the command line: the GUI in gui-native/ and the NVDA add-on in nvda/.
  *
  * The command line program says one line and plays it.  A screen reader needs
  * more than that: text arriving in pieces with index marks between them,
@@ -156,6 +156,15 @@ extern "C"
 	 * the lines are joined with a space.
 	 */
 	ST_API int st_api_to_phonemes(const char *text, char *out, int cap);
+
+	/*
+	 * Free-standing numbers in `text` written out as English words, for
+	 * whoever would rather hear "one thousand nine hundred and eighty six"
+	 * than the original's "one nine eight six".  Nothing calls this by
+	 * itself; pass the result to st_api_text.  Returns like snprintf, as
+	 * above.  See stspeech_numbers.c for what counts as a number.
+	 */
+	ST_API int st_api_expand_numbers(const char *text, char *out, int cap);
 
 #ifdef __cplusplus
 }

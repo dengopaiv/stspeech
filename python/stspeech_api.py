@@ -1,8 +1,9 @@
 """ctypes binding for stspeech_api, the engine built as a shared library.
 
-One file, no dependencies beyond the standard library, so that the wxPython
-GUI (gui/stspeech_gui.py) and the NVDA add-on (nvda/) can both use it as it
-is: the add-on build copies it next to the driver.
+One file, no dependencies beyond the standard library, so that the NVDA
+add-on (nvda/) can use it as it is: the add-on build copies it next to the
+driver.  The checks in tools/ use it too.  The GUI does not: it is native and
+has the engine compiled in (gui-native/).
 
 The C side is described in src/stspeech_api.h.  The rules that matter here:
 
@@ -13,7 +14,7 @@ The C side is described in src/stspeech_api.h.  The rules that matter here:
 * With every setting at 1.0 the audio is byte for byte what `stspeech -W`
   writes; tools/test_api.py checks that.
 
-Added in 2026 by dengopaiv for the GUI and the NVDA add-on.  MIT, as the rest
+Added in 2026 by dengopaiv.  MIT, as the rest
 of the repository (LICENSE); the engine is Ben Baker's.
 """
 
@@ -43,8 +44,8 @@ _REPO = os.path.dirname(_HERE)
 def find_library():
     """Where the library is: $STSPEECH_API_LIB, beside this file, or a build.
 
-    Beside this file is how the add-on and a packaged GUI ship it.  The build
-    directories are for running the GUI straight out of a checkout; the
+    Beside this file is how the add-on ships it.  The build
+    directories are for the checks, straight out of a checkout; the
     x64 Release build that tools/build_addon.py makes comes first.
     """
     env = os.environ.get("STSPEECH_API_LIB")

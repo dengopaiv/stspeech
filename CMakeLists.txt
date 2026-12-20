@@ -183,7 +183,7 @@ endif()
 install(TARGETS stspeech RUNTIME DESTINATION .)
 
 # ------------------------------------------------------------------
-# stspeech_api: the engine as a shared library, for gui/ and nvda/
+# stspeech_api: the engine as a shared library, for nvda/ and the checks
 # ------------------------------------------------------------------
 #
 # The same pipeline as the program above minus main.c, speech.c and the SDL
@@ -194,11 +194,12 @@ install(TARGETS stspeech RUNTIME DESTINATION .)
 # does, so a library and a program built from one configuration say every
 # line the same way - tools/test_api.py checks that byte for byte.
 option(STSPEECH_BUILD_API
-       "Build the stspeech_api shared library used by the GUI and the NVDA add-on" ON)
+       "Build the stspeech_api shared library used by the NVDA add-on" ON)
 
 if(STSPEECH_BUILD_API)
     add_library(stspeech_api SHARED
         src/stspeech_api.c
+        src/stspeech_numbers.c
         src/textrules.c
         src/phonemes.c
         src/speechlist.c
@@ -219,7 +220,9 @@ if(STSPEECH_BUILD_API)
         target_compile_definitions(stspeech_api PRIVATE ST_MATCH_WIN32_BUILD)
     endif()
 
+    # STSPEECH_API_BUILD exports the functions; only the library defines it.
     target_compile_definitions(stspeech_api PRIVATE
+        STSPEECH_API_BUILD
         ST_SINE_LUT=$<BOOL:${ST_SINE_LUT}>)
 
     if(MSVC)
@@ -240,4 +243,67 @@ if(STSPEECH_BUILD_API)
     endif()
 
     install(TARGETS stspeech_api RUNTIME DESTINATION . LIBRARY DESTINATION .)
+endif()
+
+# ------------------------------------------------------------------
+# stspeech_gui: the Windows GUI, gui-native/
+# ------------------------------------------------------------------
+#
+# One executable with the engine compiled in, the C runtime linked
+# statically and no other files: it runs on a bare Windows.  64-bit only, on
+# purpose - no 32-bit build of it is wanted - and only with MSVC, the one
+# compiler it has been tested with.  It is C++ because it is a Win32
+# GUI; the engine it links is the same C as everywhere else.
+if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+    option(STSPEECH_BUILD_GUI "Build the native Windows GUI" ON)
+else()
+    set(STSPEECH_BUILD_GUI OFF)
+endif()
+
+if(STSPEECH_BUILD_GUI)
+    enable_language(CXX)
+    enable_language(RC)
+
+    add_executable(stspeech_gui WIN32
+        gui-native/stspeech_gui.cpp
+        gui-native/stspeech_gui.rc
+        gui-native/stspeech_gui.manifest
+        src/stspeech_api.c
+        src/stspeech_numbers.c
+        src/textrules.c
+        src/phonemes.c
+        src/speechlist.c
+        src/render.c
+    )
+
+    target_include_directories(stspeech_gui PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/gui-native)
+
+    set_target_properties(stspeech_gui PROPERTIES
+        C_STANDARD 17
+        C_STANDARD_REQUIRED ON
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED ON)
+
+    target_compile_definitions(stspeech_gui PRIVATE
+        UNICODE _UNICODE
+        ST_SINE_LUT=$<BOOL:${ST_SINE_LUT}>)
+
+    if(ST_MATCH_WIN32_BUILD)
+        target_compile_definitions(stspeech_gui PRIVATE ST_MATCH_WIN32_BUILD)
+    endif()
+
+    target_link_libraries(stspeech_gui PRIVATE
+        user32 gdi32 comctl32 comdlg32 winmm normaliz shell32)
+
+    target_compile_definitions(stspeech_gui PRIVATE _CRT_SECURE_NO_WARNINGS)
+    # On the file, not the target: the Visual Studio generator would give the
+    # C sources the same flags.
+    set_source_files_properties(gui-native/stspeech_gui.cpp PROPERTIES
+        COMPILE_OPTIONS "/W4;/EHsc;/utf-8")
+    set_property(TARGET stspeech_gui PROPERTY
+                 MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+    install(TARGETS stspeech_gui RUNTIME DESTINATION .)
 endif()

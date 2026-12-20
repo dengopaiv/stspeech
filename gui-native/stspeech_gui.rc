@@ -1,0 +1,115 @@
+// stspeech_gui.rc - the window, the menu and the shortcut keys.
+//
+// The order of the controls below is the tab order, and it is also where the
+// edit boxes get their accessible names: Windows names an edit from the
+// static text directly before it.  So every edit has its LTEXT on the line
+// above, and nothing may be put between the two.
+//
+// The manifest is not here: CMake hands stspeech_gui.manifest to the linker.
+
+#include <windows.h>
+#include <commctrl.h>
+
+#include "resource.h"
+
+IDD_MAIN DIALOGEX 0, 0, 300, 268
+STYLE DS_SHELLFONT | DS_CENTER | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "STSPEECH - Atari ST speech synthesiser"
+MENU IDR_MENU
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    LTEXT           "&Text to speak:", IDC_TEXT_LABEL, 7, 6, 286, 9
+    EDITTEXT        IDC_TEXT, 7, 16, 286, 62, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL
+
+    AUTOCHECKBOX    "&Phoneme input (the text box holds phonemes)", IDC_PHONEME_INPUT, 7, 83, 286, 10
+    AUTOCHECKBOX    "Read numbers as &words (the original reads digits one by one)", IDC_NUMBERS, 7, 96, 286, 10
+
+    RTEXT           "&Rate (%):", IDC_STATIC, 7, 114, 62, 9
+    EDITTEXT        IDC_RATE, 74, 112, 44, 13, ES_NUMBER
+    CONTROL         "", IDC_RATE_SPIN, UPDOWN_CLASS, UDS_AUTOBUDDY | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_NOTHOUSANDS, 0, 0, 10, 13
+
+    RTEXT           "P&itch (%):", IDC_STATIC, 150, 114, 62, 9
+    EDITTEXT        IDC_PITCH, 217, 112, 44, 13, ES_NUMBER
+    CONTROL         "", IDC_PITCH_SPIN, UPDOWN_CLASS, UDS_AUTOBUDDY | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_NOTHOUSANDS, 0, 0, 10, 13
+
+    RTEXT           "I&nflection (%):", IDC_STATIC, 7, 132, 62, 9
+    EDITTEXT        IDC_INFLECTION, 74, 130, 44, 13, ES_NUMBER
+    CONTROL         "", IDC_INFLECTION_SPIN, UPDOWN_CLASS, UDS_AUTOBUDDY | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_NOTHOUSANDS, 0, 0, 10, 13
+
+    RTEXT           "&Volume (%):", IDC_STATIC, 150, 132, 62, 9
+    EDITTEXT        IDC_VOLUME, 217, 130, 44, 13, ES_NUMBER
+    CONTROL         "", IDC_VOLUME_SPIN, UPDOWN_CLASS, UDS_AUTOBUDDY | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_NOTHOUSANDS, 0, 0, 10, 13
+
+    LTEXT           "100% everywhere is the original voice.", IDC_STATIC, 7, 149, 286, 9
+
+    DEFPUSHBUTTON   "&Speak", ID_SPEAK, 7, 163, 50, 15
+    PUSHBUTTON      "St&op", ID_STOP, 62, 163, 50, 15
+    PUSHBUTTON      "&Convert to phonemes", ID_CONVERT, 117, 163, 84, 15
+    PUSHBUTTON      "Save &audio as WAV...", ID_SAVE, 206, 163, 87, 15
+
+    LTEXT           "Phonemes spo&ken:", IDC_STATIC, 7, 186, 286, 9
+    EDITTEXT        IDC_PHONEMES, 7, 196, 286, 48, ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | WS_VSCROLL
+END
+
+IDR_MENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "Save audio as &WAV...\tCtrl+S", ID_SAVE
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit\tAlt+F4", ID_EXIT
+    END
+    POPUP "Sp&eech"
+    BEGIN
+        MENUITEM "&Speak\tF5", ID_SPEAK
+        MENUITEM "S&top\tEscape", ID_STOP
+        MENUITEM "&Convert text to phonemes\tCtrl+P", ID_CONVERT
+        MENUITEM SEPARATOR
+        MENUITEM "Reset settings to the &original\tCtrl+0", ID_DEFAULTS
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&About STSPEECH", ID_ABOUT
+    END
+END
+
+// Looked at before the dialog's own keys, so Escape stops the speech and
+// never closes the window.
+IDR_ACCEL ACCELERATORS
+BEGIN
+    "S", ID_SAVE, VIRTKEY, CONTROL
+    "P", ID_CONVERT, VIRTKEY, CONTROL
+    "0", ID_DEFAULTS, VIRTKEY, CONTROL
+    "A", ID_SELECT_ALL, VIRTKEY, CONTROL
+    VK_F5, ID_SPEAK, VIRTKEY
+    VK_ESCAPE, ID_STOP, VIRTKEY
+END
+
+VS_VERSION_INFO VERSIONINFO
+  FILEVERSION     1,0,0,0
+  PRODUCTVERSION  1,0,0,0
+  FILEFLAGSMASK   0x3fL
+  FILEFLAGS       0x0L
+  FILEOS          VOS_NT_WINDOWS32
+  FILETYPE        VFT_APP
+  FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "FileDescription", "STSPEECH - Atari ST speech synthesiser"
+            VALUE "FileVersion",     "1.0.0.0"
+            VALUE "InternalName",    "stspeech_gui"
+            VALUE "LegalCopyright",  "MIT licence. Engine port: Ben Baker. GUI: dengopaiv."
+            VALUE "OriginalFilename","stspeech_gui.exe"
+            VALUE "ProductName",     "STSPEECH"
+            VALUE "ProductVersion",  "1.0.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

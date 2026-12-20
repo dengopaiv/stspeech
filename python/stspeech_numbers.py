@@ -1,11 +1,14 @@
-"""Optional number expansion for the GUI and the NVDA add-on.
+"""Optional number expansion for the NVDA add-on.
 
 The 1986 rules read numbers one digit at a time - "1986" is "one nine eight
 six" - with a handful of exceptions written into textrules.def ("1st", "2nd",
-"520ST", "1040ST" and so on).  That is how the ST sounds, so it is the
-default everywhere.  A screen reader user may still prefer "one thousand
-nine hundred and eighty six", so the GUI and the add-on offer this as a
-switch, off unless turned on.
+"520ST", "1040ST" and so on).  That is how the ST sounds.  For everyday
+reading "one thousand nine hundred and eighty six" is more use, so the add-on
+does this unless it is switched off.
+
+The native GUI offers the same thing, off by default, from
+src/stspeech_numbers.c.  The two have to agree: tools/test_api.py compares
+them, so a change to one is a change to both.
 
 Only free-standing numbers are touched.  A number joined to letters is left
 for the rules, so "520ST", "1st" and "10th" still reach the exceptions that

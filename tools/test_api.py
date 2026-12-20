@@ -15,13 +15,19 @@ behaving sensibly:
 * index marks come back in order, at the right sample positions;
 * a paragraph far longer than one line is cut and spoken in full;
 * rate and pitch change the length and the period the way they claim to;
-* the settings are captured when text is queued, not when it is rendered.
+* the settings are captured when text is queued, not when it is rendered;
+* a line starts from silence, without the thump docs/clicks.md describes;
+* st_api_expand_numbers (C, for the GUI) writes numbers out exactly as
+  python/stspeech_numbers.py (for the add-on) does, on chosen lines and on
+  20000 random ones made of digits, marks and letters.
 
 Exit status 0 if everything passed.
 """
 
 import argparse
+import ctypes
 import os
+import random
 import subprocess
 import sys
 import tempfile
@@ -31,6 +37,7 @@ REPO = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(REPO, "python"))
 
 import stspeech_api as st  # noqa: E402
+from stspeech_numbers import expand_numbers  # noqa: E402
 
 LINES = [
     "Hello world.",
@@ -72,6 +79,44 @@ def run_exe(exe, line, workdir):
         data = f.read()
     printed = out.stdout.decode("ascii", "replace").strip().splitlines()
     return data, (printed[-1] if printed else "")
+
+
+NUMBERS = [
+    "0", "7", "13", "20", "21", "100", "101", "110", "999", "1000", "1005", "1100",
+    "1986", "10000", "1000000", "1000005", "999999999999999999", "1000000000000000000",
+    "-5", "- 5", "x-5", "3.14", "-3.14", "3.", "3.x", ".5", "1.2.3", "1,000", "1,000,000.50",
+    "1,00", "12,345,67", "1234,567", "0,123", "007", "0", "00", "520ST", "1st", "ST520",
+    "5:30", "(42)", "42,", "42, 43", "42.", "1986-1987", "$5", "50%", "", "no numbers",
+]
+
+
+def check_numbers(path):
+    """The C number expander against the Python one."""
+    fn = ctypes.CDLL(path).st_api_expand_numbers
+    fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]
+
+    def c_side(text):
+        data = text.encode("ascii")
+        n = fn(data, None, 0)
+        buf = ctypes.create_string_buffer(n + 1)
+        assert fn(data, buf, n + 1) == n
+        return buf.value.decode("ascii")
+
+    wrong = [t for t in NUMBERS if c_side(t) != expand_numbers(t)]
+    check(not wrong, f"{len(NUMBERS)} numbers read the same in C and in Python {wrong or ''}")
+
+    rng = random.Random(1986)
+    wrong = []
+    for _ in range(20000):
+        t = "".join(rng.choice("0123456789000111,,..-- aZ:") for _ in range(rng.randint(1, 30)))
+        if c_side(t) != expand_numbers(t):
+            wrong.append(t)
+    check(not wrong, f"and so do 20000 random lines {wrong[:3] or ''}")
+
+    small = ctypes.create_string_buffer(b"#" * 8)
+    n = fn(b"1986", small, 5)
+    check(n == 40 and small.raw[:5] == b"one \0" and small.raw[5:] == b"###\0",
+          "a short buffer is cut, ended and not overrun")
 
 
 def main():
@@ -185,6 +230,19 @@ def main():
           "speaking the phonemes of a line is speaking the line")
     bad = engine.speak_to_pcm("HEHLOW %%%", phonemes=True)
     check(bad == b"\0" * 512, "an unspeakable phoneme line is the original's tail of silence")
+
+    # -- 8. no thump at the start of a line ------------------------------------
+    comma = engine.speak_to_pcm(",", phonemes=True)
+    check(len(comma) > 512 and not any(comma), "a comma on its own is silence")
+    first = {line: abs(int.from_bytes(engine.speak_to_pcm(line)[:2], "little", signed=True))
+             for line in LINES}
+    worst = max(first, key=first.get)
+    # A line that opens with a hiss may start anywhere inside it; the thump
+    # was 18000 and more.
+    check(first[worst] < 4000, f"no line starts with a jump (largest {first[worst]}, {worst!r})")
+
+    # -- 9. numbers as words, C against Python --------------------------------
+    check_numbers(engine.library_path)
 
     engine.close()
     print()

@@ -1,15 +1,14 @@
-"""Builds the NVDA add-on, and the GUI as one executable, from a clean build.
+"""Builds the NVDA add-on and the GUI from a clean build, and checks both.
 
-    python tools/build_addon.py [--no-gui] [--keep-build]
+    python tools/build_addon.py [--keep-build]
 
 Steps, each of which stops the build if it fails:
 
 1. Configures and builds build/x64 (Visual Studio, x64, Release) from scratch,
-   so the library cannot be a stale one from another branch.  64-bit only:
+   so nothing can be a stale one from another branch.  64-bit only:
    NVDA 2026.1 and later is 64-bit, and nothing here is built for 32-bit.
 2. tools/test_api.py: the library against the program, byte for byte.
-3. tools/test_gui.py: the GUI's structure and actions.
-4. Assembles dist/stspeechAtari-<version>.nvda-addon:
+3. Assembles dist/stspeechAtari-<version>.nvda-addon:
 
        manifest.ini                  from nvda/manifest.ini
        LICENSE.txt                   the repository's MIT licence
@@ -18,11 +17,11 @@ Steps, each of which stops the build if it fails:
                                      python/stspeech_numbers.py and
                                      stspeech_api.dll
 
-5. Unpacks that archive into an empty folder and runs tools/test_driver.py
+4. Unpacks that archive into an empty folder and runs tools/test_driver.py
    against the unpacked driver, so what is tested is what ships.
-6. Unless --no-gui: PyInstaller builds dist/stspeech_gui.exe (one file, the
-   library inside), which is then started from an empty folder with
-   --self-test to show it runs with nothing of the build tree around it.
+5. Copies the native GUI, stspeech_gui.exe, to dist/ and runs
+   tools/test_gui_native.py on a copy of it in an empty folder, to show it
+   runs with nothing of the build tree around it.
 
 The add-on version is nvda/manifest.ini's; it is printed with the SHA-256.
 """
@@ -41,6 +40,7 @@ REPO = os.path.dirname(HERE)
 BUILD = os.path.join(REPO, "build", "x64")
 DIST = os.path.join(REPO, "dist")
 LIB = os.path.join(BUILD, "Release", "stspeech_api.dll")
+GUI = os.path.join(BUILD, "Release", "stspeech_gui.exe")
 
 
 def run(*cmd, **kw):
@@ -74,13 +74,14 @@ def readme_html():
             + body + "\n</body>\n</html>\n")
 
 
-def build_library(keep):
+def build_all(keep):
     if not keep and os.path.isdir(BUILD):
         shutil.rmtree(BUILD)
     run("cmake", "-S", REPO, "-B", BUILD, "-A", "x64")
     run("cmake", "--build", BUILD, "--config", "Release", "--parallel")
-    if not os.path.isfile(LIB):
-        raise SystemExit(f"{LIB} was not built")
+    for path in (LIB, GUI):
+        if not os.path.isfile(path):
+            raise SystemExit(f"{path} was not built")
 
 
 def build_addon(version):
@@ -124,35 +125,26 @@ def test_addon(addon):
     run(sys.executable, "-I", os.path.join(HERE, "test_driver.py"), "--driver", driver)
 
 
-def build_gui():
-    spec = os.path.join(REPO, "gui", "stspeech_gui.spec")
-    work = os.path.join(REPO, "build", "pyinstaller")
-    run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
-        "--distpath", DIST, "--workpath", work, spec)
-    exe = os.path.join(DIST, "stspeech_gui.exe")
+def package_gui():
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, "stspeech_gui.exe")
-        shutil.copy(exe, copy)
-        run(copy, "--self-test", cwd=tmp)
-    return exe
+        shutil.copy(GUI, copy)
+        run(sys.executable, os.path.join(HERE, "test_gui_native.py"), "--exe", copy)
+    return shutil.copy(GUI, os.path.join(DIST, "stspeech_gui.exe"))
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--no-gui", action="store_true", help="skip the PyInstaller executable")
     ap.add_argument("--keep-build", action="store_true",
                     help="reuse build/x64 instead of starting clean (not for a release)")
     args = ap.parse_args()
 
     version = manifest_version()
-    build_library(args.keep_build)
+    build_all(args.keep_build)
     run(sys.executable, os.path.join(HERE, "test_api.py"))
-    run(sys.executable, os.path.join(HERE, "test_gui.py"))
     addon = build_addon(version)
     test_addon(addon)
-    outputs = [addon]
-    if not args.no_gui:
-        outputs.append(build_gui())
+    outputs = [addon, package_gui()]
 
     print()
     for path in outputs:

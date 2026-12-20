@@ -6,6 +6,14 @@ port, why each piece is the way it is, how it was checked, and what is still
 unchecked. Nothing in the engine's behaviour at the default settings changed;
 section 6 is the evidence.
 
+**2026-12-20, branch `native-gui`:** the GUI is now a native Windows program,
+`gui-native/`, brought over from TechnoBeach's. The wxPython GUI of two days
+earlier is retired to `archive/python-gui/`. Sections 2, 4, 6.3, 6.5 and 7 are
+rewritten for that. The same day the thump at the start of every line was
+found and fixed in `render.c` (`clicks.md`), which **is** a change to the
+default sound, and the add-on became 0.1.1 for it. The paragraph above and
+section 6.1 are about the work of 2026-12-18.
+
 ## 1. Why
 
 The author already has an NVDA add-on and a wxPython GUI for the same 1986
@@ -28,13 +36,15 @@ lessons recorded in TechnoBeach's tests, named where they apply below.
 |---|---|
 | `src/stspeech_api.h`, `src/stspeech_api.c` | The engine as a library: a queue of text, phonemes, pauses and index marks, rendered in blocks, with rate, pitch, inflection and volume. C17. |
 | `CMakeLists.txt` | A second target, `stspeech_api` (a shared library, static C runtime, no SDL). Option `STSPEECH_BUILD_API`, on by default. |
-| `src/render.h`, `src/render.c` | One change: the cut-off at the size of `stspeech.exe`'s PCM buffer is a field, `maxSamples`, that `StRenderInit` sets to the old constant. The library raises it. |
+| `src/render.h`, `src/render.c` | One change: the cut-off at the size of `stspeech.exe`'s PCM buffer is a field, `maxSamples`, that `StRenderInit` sets to the old constant. The library raises it. Since 2026-12-20 also the DC blocker's starting level, `clicks.md` section 5. |
 | `src/phonemes.h`, `src/phonemes.c` | One change: `convert` returns `CONVERT_FULL` (-4) instead of -1 when BUFFER fills, so the library can tell "too long" from "unspeakable". `speech.c` only tests `!= 0`. |
-| `python/stspeech_api.py` | ctypes binding, shared by the GUI and the add-on. |
-| `python/stspeech_numbers.py` | Optional numbers-as-words, off by default. |
-| `gui/stspeech_gui.py`, `gui/stspeech_gui.spec` | The wxPython GUI, and its PyInstaller spec. |
+| `gui-native/` | The GUI: `stspeech_gui.cpp`, the dialog, menu and shortcut keys in `stspeech_gui.rc`, `resource.h`, and a manifest. CMake target `stspeech_gui`, on by default with 64-bit MSVC. |
+| `src/stspeech_numbers.c` | Numbers as words in C, for the GUI (`st_api_expand_numbers`). |
+| `python/stspeech_api.py` | ctypes binding, for the add-on and the checks. |
+| `python/stspeech_numbers.py` | The same numbers as words in Python, for the add-on. |
+| `archive/python-gui/` | The retired wxPython GUI, its PyInstaller spec and its checks. |
 | `nvda/` | The add-on: `manifest.ini`, `synthDrivers/stspeechAtari/__init__.py`, `doc/en/readme.md`. |
-| `tools/test_api.py`, `tools/test_gui.py`, `tools/test_driver.py` | The checks, section 6. |
+| `tools/test_api.py`, `tools/test_gui_native.py`, `tools/test_driver.py` | The checks, section 6. |
 | `tools/build_addon.py` | Clean build, all checks, `dist/stspeechAtari-<version>.nvda-addon` and `dist/stspeech_gui.exe`. |
 
 Everything new is MIT, the repository's licence, with Ben Baker's copyright
@@ -165,46 +175,70 @@ default rate no line the library makes gets near it.
 
 ## 4. The GUI
 
-`gui/stspeech_gui.py`, wxPython 4.2 or later. Run it from a checkout with
-`python gui/stspeech_gui.py` once the library is built, or use
-`dist/stspeech_gui.exe`, one 64-bit file with the library inside.
+`gui-native/`, plain Win32 in C++, built by CMake into `stspeech_gui.exe`: one
+64-bit file of about 234 KB with the engine and the C runtime inside, so it
+runs on a bare Windows with nothing installed. It is C++ because it is a GUI
+(head `CLAUDE.md` §4); the engine it links is the same C as everywhere else.
 
-It follows TechnoBeach's wxPython GUI: a text box, a phoneme input check box,
-numeric settings, Speak, Convert to phonemes, and Save as WAV. The differences
-come from the engine. Rate, pitch, inflection and volume are percentages of
-the original (100 everywhere is the original voice), where TechnoBeach has
-ISR periods and a subframe factor this engine does not have; there is a Stop,
-because playback here can be interrupted; there is a read-only box showing
-the phonemes the engine used, as the command line prints them; and there is
-the numbers-as-words switch.
+It is TechnoBeach's native GUI (`gui-native/` there, about 900 lines of Win32
+over TechnoBeach's C engine) brought to this engine, with the controls, Alt
+keys and shortcuts of the wxPython GUI, so nothing moves for anyone who had
+used that. Rate, pitch, inflection and volume are percentages of the original
+(100 everywhere is the original voice), where TechnoBeach has ISR periods and
+a subframe factor this engine does not have. TechnoBeach's 2.7 MB dictionary
+and its inline `%n` and `!n` commands have no counterpart here.
 
 | Control | Keys | |
 |---|---|---|
-| Text to speak | Alt+T | Multi-line. Tab leaves it (no `wx.TE_PROCESS_TAB`). |
-| Phoneme input | Alt+P | The text box holds phonemes, as after `.` on the command line. |
+| Text to speak | Alt+T | Multi-line. Enter is a new line; Tab moves on; Ctrl+A selects all. |
+| Phoneme input | Alt+P | The text box holds phonemes, as after `.` on the command line, and its label says so. |
 | Read numbers as words | Alt+W | Off by default; the original reads digits one by one. |
-| Rate, Pitch, Inflection, Volume (%) | Alt+R, I, N, V | Spin boxes, 25–400, 50–200, 0–200, 0–100. |
-| Speak / Stop | Alt+S / Alt+O, also F5 / Escape | |
+| Rate, Pitch, Inflection, Volume (%) | Alt+R, I, N, V | Edit boxes with up and down arrows, 25–400, 50–200, 0–200, 0–100. |
+| Speak / Stop | Alt+S / Alt+O, also F5 / Escape | Speak is the default button. |
 | Convert to phonemes | Alt+C, Ctrl+P | Replaces the text and turns phoneme input on. |
 | Save audio as WAV | Alt+A, Ctrl+S | 44100 Hz, 16 bit, mono. The RIFF size field is the standard one, not `stspeech.exe`'s (section 6.1). |
 | Phonemes spoken | Alt+K | Read only, still a tab stop, so it can be read character by character. |
 | Reset to the original | Ctrl+0 | In the Speech menu. |
 
-Messages go to the status bar (NVDA+End reads it); only a failed save opens a
-dialog. Playback is `wx.adv.Sound` from a temporary WAV, asynchronous and
-stoppable; `winsound` cannot play asynchronously from memory.
+Messages go to the status bar (NVDA+End reads it). Only a failed save, or a
+save with no audio to write, opens a message box.
 
-Accessibility (head `CLAUDE.md` §3): standard wx controls only; each edit and
-spin box comes straight after its static label in creation order, which is
-where Windows takes its accessible name from; buttons and check boxes are
-labelled by their own text; every action is also in the menu bar with a
-shortcut. `tools/test_gui.py` checks those properties from the window tree.
-**It has not yet been used with NVDA by a person.** That is the next step.
+### 4.1 What is not as in TechnoBeach's, and why
+
+- **The window is a dialog from a resource**, not a window class with the
+  controls created in code. Tab order, Alt keys, the default button, scaling
+  with the screen's DPI, and putting the focus back on the same control when
+  a dialog closes or the window is returned to are then Windows' own. An
+  ordinary window has to do the last of those for itself, and TechnoBeach's
+  has no code for it.
+- **The Tab subclass is not needed.** TechnoBeach had to subclass its text
+  box, because a multi-line edit in an ordinary window keeps Tab for itself:
+  a keyboard trap. In a dialog it lets go. The test checks that it does.
+- **Speak is never disabled.** TechnoBeach's Preview is disabled while it
+  speaks, with the focus on it; a disabled control cannot hold the focus, so a
+  keyboard user is left nowhere. Here pressing Speak again starts again.
+- **Speech can be stopped**, with Escape from anywhere in the window. In
+  TechnoBeach's, Escape closes the window.
+- **No worker thread.** 45000 characters, 47 minutes of speech, took 1.4
+  seconds to render, so the GUI renders first and then plays from memory with
+  `PlaySound`, asynchronously. Everything happens on one thread, which the
+  engine requires anyway.
+- **A number typed out of range** is brought into range in the box, and the
+  status bar says so, where TechnoBeach's quietly uses another value.
+
+### 4.2 Text and numbers
+
+The engine takes 7-bit ASCII. The mapping (accents dropped, curly quotes and
+dashes made plain, anything else a blank) is written twice, in
+`stspeech_gui.cpp` and in `python/stspeech_api.py`, and so is numbers as words
+(`src/stspeech_numbers.c` and `python/stspeech_numbers.py`). The add-on was
+already tested with the Python ones, so they were left alone; the checks in
+6.2 and 6.3 hold each pair together.
 
 ## 5. The NVDA add-on
 
 `nvda/`, built by `tools/build_addon.py` into
-`dist/stspeechAtari-0.1.0.nvda-addon` (about 80 KB). 64-bit NVDA 2026.1 and
+`dist/stspeechAtari-0.1.1.nvda-addon` (about 80 KB). 64-bit NVDA 2026.1 and
 later; nothing 32-bit is built (head `CLAUDE.md`). The add-on and driver are
 named `stspeechAtari` so that it can be installed beside TechnoBeach's
 `stspeech` add-on without either replacing the other.
@@ -297,7 +331,7 @@ All on 2026-12-18, Windows 11, Visual Studio 2026 (MSVC, generator
 "Visual Studio 18 2026"), x64 Release, Python 3.13.17, wxPython 4.4.0,
 PyInstaller 6.22.3, NVDA 2026.3.3rc1 installed.
 
-### 6.1 The program did not change
+### 6.1 The program did not change (2026-12-18)
 
 Before anything was edited, the unmodified `stspeech.exe` was built and run
 with `-W` (SDL's dummy audio driver, so nothing was played) on nine lines:
@@ -327,20 +361,37 @@ silence of the same length; cancel empties the queue; speaking a line's
 phonemes is speaking the line; an unspeakable phoneme line is 512 bytes of
 silence.
 
+Added 2026-12-20: `st_api_expand_numbers` writes numbers out exactly as the
+Python version does on 49 chosen inputs and 20000 random ones, and does not
+overrun a short buffer.
+
 ### 6.3 The GUI
 
-`tools/test_gui.py` builds the window without showing it (nothing appears and
-NVDA is not disturbed) and checks: 12 controls take keyboard focus; each is
-labelled as in section 4; both multi-line boxes let Tab out; the 15 Alt
-accelerators are unique, menu bar included (two clashes were found and fixed
-while writing it: Alt+S was both the Speech menu and Speak, Alt+H both Help
-and the phonemes box); phoneme mode keeps Alt+T on the text box; the four
-actions have menu shortcuts. Then, through the handlers the buttons call:
-Speak at 100% is the library's default render; the phonemes box is what the
-program prints; Convert then Speak gives the same audio; numbers as words
-reads "1986" as a number, and without it the digits are read one by one;
-rate 200% halves the length; Reset restores 100; Save writes the same audio
-as a 44100 Hz 16-bit mono WAV.
+`tools/test_gui_native.py` (2026-12-20) tests the executable itself. It runs
+it on a desktop of its own, so nothing appears on the screen, the focus is not
+taken and a running NVDA says nothing, and it sets the volume to 0 before
+anything is spoken.
+
+- **Audio.** `stspeech_gui.exe --selftest` writes what Speak would play,
+  through the same code. Eight cases are byte-identical to the library: the
+  defaults, a 444-character paragraph, two with every setting moved, numbers
+  with and without words, phoneme input, and text with accents, curly quotes,
+  an emoji and a Chinese character.
+- **Names.** Windows is asked through MSAA, as a screen reader asks, for the
+  name and role of each of the 12 controls that take the focus. All are as in
+  section 4. The 15 Alt keys, menu bar included, are all different.
+- **Keyboard.** Posted key presses go through the program's own message loop.
+  Tab visits all 12 in order and comes back round, Shift+Tab the same
+  backwards (with Shift down in the thread's key state, so it is really
+  Shift+Tab), and the arrow keys move Rate.
+- **Actions.** Ctrl+0, F5, Escape, Enter on Speak, Ctrl+P, Ctrl+A, speaking an
+  empty box, a rate of 999, and Ctrl+S through the real Save dialog, whose
+  file is the library's audio. After Escape the window is still open; while
+  speaking, Speak keeps the focus; after the Save dialog the focus is back
+  where it was.
+
+The layout was also looked at once, in a picture of the window at the
+author's screen scaling: nothing is cut off and nothing overlaps.
 
 ### 6.4 The add-on
 
@@ -362,10 +413,9 @@ long utterance stops it (3528 of 1124216 bytes had gone out) and the next
 utterance is clean.
 
 `tools/build_addon.py` runs that test again against the driver unpacked from
-the finished `.nvda-addon`, so the package is what was tested. It also starts
-the packaged `stspeech_gui.exe --self-test` from an empty folder, which loads
-the library from inside the executable and renders a line identical to the
-library's own.
+the finished `.nvda-addon`, so the package is what was tested. It then
+runs 6.3 on a copy of `stspeech_gui.exe` in an empty folder, and only after
+that puts the program in `dist/`.
 
 ### 6.5 Not yet checked
 
@@ -376,7 +426,10 @@ library's own.
   port)", and try say-all, the settings ring, spelling and capitals.
 - **The rate, pitch and inflection curves have not been listened to.** They
   are measured (lengths, periods), not tuned by ear.
-- Not built or run on Linux or macOS. The library is portable C17 and CMake
+- Whether the GUI works with a screen reader other than through the names,
+  roles and focus that 6.3 checks.
+- `src/stspeech_numbers.c` compiles without warnings under gcc on Debian;
+  nothing else here has been built or run on Linux or macOS. The library is portable C17 and CMake
   builds it there, but note that `convert` writes its terminators as
   `*(long *)` over a 4-byte `PPL`. That is 4 bytes on Windows (LLP64) and 8
   on 64-bit Linux and macOS, where it also writes -1 over the entry after
@@ -389,15 +442,15 @@ library's own.
 cmake -B build/x64 -A x64
 cmake --build build/x64 --config Release
 python tools/test_api.py
-python tools/test_gui.py
+python tools/test_gui_native.py        # needs comtypes
 python -I tools/test_driver.py
-python gui/stspeech_gui.py
+build/x64/Release/stspeech_gui.exe
 ```
 
-or, for the add-on and the one-file GUI, from a clean build with every check:
+or, for both products in `dist/`, from a clean build with every check:
 
 ```
-python tools/build_addon.py            # --no-gui to skip PyInstaller
+python tools/build_addon.py
 ```
 
 It prints the SHA-256 of each product.
