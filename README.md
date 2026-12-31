@@ -410,6 +410,12 @@ of 1.0 the library's audio is byte for byte what `stspeech -W` writes;
   later. At NVDA's default rate, pitch and inflection it is the original
   voice; only numbers differ, read as words unless that is switched off.
 
+How to use them: [docs/gui-guide.md](docs/gui-guide.md), with a table of the
+phonemes and their marks, and
+[nvda/doc/en/readme.md](nvda/doc/en/readme.md). What changed when:
+[CHANGELOG.md](CHANGELOG.md). What each script in `tools/` needs:
+[tools/README.md](tools/README.md).
+
 ```sh
 cmake -B build/x64 -A x64 && cmake --build build/x64 --config Release
 build/x64/Release/stspeech_gui.exe
@@ -420,8 +426,8 @@ Rate is done by scaling the phoneme lengths before the speech list is built,
 and pitch by rewriting each frame's period afterwards, so that neither changes
 the other and no phoneme ever loses its last frame. Long input is cut into
 lines the original could have read, at sentence ends where possible, because
-the original abandons a line of more than 256 phonemes. Neither front end has
-yet been used with NVDA by a person.
+the original abandons a line of more than 256 phonemes. The author runs
+add-on 0.1.1 in NVDA and reports that it works (2026-12-20).
 
 What the renderer does about clicks, and the thump at the start of every line
 that was found and fixed on the way, is in [docs/clicks.md](docs/clicks.md).
@@ -642,8 +648,10 @@ tools/test_*.py            library, GUI and add-on checks
 tools/build_addon.py       clean build, checks, the .nvda-addon and GUI exe
 tools/measure_clicks.py    the numbers in docs/clicks.md
 docs/nvda-and-gui.md       how all of that works and was checked
+docs/gui-guide.md          how to use the GUI; the phonemes
 docs/clicks.md             clicks, here and in TechnoBeach
 archive/python-gui/        the retired wxPython GUI
+CHANGELOG.md               what changed in the fork's add-on, GUI and library
 ```
 
 Nothing under `original/` or `stspeech/` is compiled. They are the two
@@ -709,4 +717,4 @@ taken down, please get in touch.
 - **[Ben Baker](https://github.com/benbaker76)** — `DSSpeech`, tracking the
   source down, and this restoration.
 - **dengopaiv** — the library interface, the GUI and the NVDA add-on
-  (`nvda-gui` branch), written with Claude.
+  (2026-12, in this fork), written with Claude.

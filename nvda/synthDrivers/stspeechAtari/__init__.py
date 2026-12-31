@@ -6,9 +6,9 @@
 # This file only translates between NVDA and that library, on one thread.
 #
 # At NVDA's default settings (rate, pitch and inflection 50, volume 100) the
-# voice is the original's sample for sample: the library's rate, pitch and
-# inflection are exactly 1.0 there and do nothing (tools/test_api.py,
-# tools/test_driver.py).
+# audio is what the port's command line program writes, sample for sample: the
+# library's rate, pitch and inflection are exactly 1.0 there and do nothing
+# (tools/test_api.py, tools/test_driver.py).  Numbers are the exception, below.
 #
 # The shape -- one worker thread, a generation number for cancelling, index
 # marks reported from the player's onDone callback one chunk late -- follows

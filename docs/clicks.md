@@ -194,5 +194,6 @@ Should any of TechnoBeach's work be brought over? On these numbers, no:
 - The **blend fixes** were for faults in TechnoBeach's own blending, which
   this port does not share: it transcribes the original's.
 
-What has not been done: nobody has listened to any of this, before or after
-the fix.
+Listening: the author installed add-on 0.1.1, which has the fix, in NVDA on
+2026-12-20 and reported that it works. No closer listening, and no comparison by
+ear of before and after, is recorded.

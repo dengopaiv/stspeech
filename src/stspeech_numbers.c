@@ -6,7 +6,8 @@
  * exceptions written into textrules.def ("1st", "2nd", "520ST", "1040ST").
  * That is how the ST sounds and it stays the default in the GUI; the NVDA
  * add-on turns this on, because for everyday reading a number spoken digit
- * by digit is a defect.  The native GUI offers it as a check box.  It only rewrites the text handed to the engine.
+ * by digit is a defect.  The native GUI offers it as a check box.  It only
+ * rewrites the text handed to the engine.
  *
  * Only free-standing numbers are touched.  The rule is, as a regular
  * expression (python/stspeech_numbers.py is the same thing in Python, for the

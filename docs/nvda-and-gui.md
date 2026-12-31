@@ -14,6 +14,10 @@ found and fixed in `render.c` (`clicks.md`), which **is** a change to the
 default sound, and the add-on became 0.1.1 for it. The paragraph above and
 section 6.1 are about the work of 2026-12-18.
 
+**Where else to look.** Using the GUI, and the phonemes: `gui-guide.md`. Using
+the add-on: `../nvda/doc/en/readme.md`. What changed when: `../CHANGELOG.md`.
+What each script needs and does: `../tools/README.md`.
+
 ## 1. Why
 
 The author already has an NVDA add-on and a wxPython GUI for the same 1986
@@ -45,7 +49,8 @@ lessons recorded in TechnoBeach's tests, named where they apply below.
 | `archive/python-gui/` | The retired wxPython GUI, its PyInstaller spec and its checks. |
 | `nvda/` | The add-on: `manifest.ini`, `synthDrivers/stspeechAtari/__init__.py`, `doc/en/readme.md`. |
 | `tools/test_api.py`, `tools/test_gui_native.py`, `tools/test_driver.py` | The checks, section 6. |
-| `tools/build_addon.py` | Clean build, all checks, `dist/stspeechAtari-<version>.nvda-addon` and `dist/stspeech_gui.exe`. |
+| `tools/build_addon.py` | Clean build, all checks, `dist/stspeechAtari-<version>.nvda-addon` and `dist/stspeech_gui.exe`, with the GUI's guide and the licence. |
+| `docs/gui-guide.md`, `CHANGELOG.md`, and a `README.md` in `gui-native/`, `nvda/`, `python/` and `tools/` | The user guide for the GUI, the changes, and what is in each folder. |
 
 Everything new is MIT, the repository's licence, with Ben Baker's copyright
 notice kept in `LICENSE` and shipped in the add-on as `LICENSE.txt`. `NOTICE.md`
@@ -119,8 +124,8 @@ list already means:
   phoneme that had a length keeps at least one frame; zero lengths stay zero;
   and no length goes above 100 frames, because `PPL.length` is a signed byte
   and `ShapePitchBeforeMark` adds lengths in a signed byte, as the 68000 does.
-  The original's own `<` marker shortens a phoneme the same way
-  (`setlength`: `1 + l/2`), so the list builder is being asked for nothing it
+  The original's own `>` marker shortens a phoneme the same way
+  (`setlength`: `1 + l/2`; `<` lengthens it), so the list builder is being asked for nothing it
   was not designed to do.
 
 At 1.0, `Repitch` and `ScaleLengths` return without touching anything.
@@ -327,9 +332,11 @@ off so that a URL with `%20` in it does not change the voice.
 
 ## 6. How it was checked
 
-All on 2026-12-18, Windows 11, Visual Studio 2026 (MSVC, generator
-"Visual Studio 18 2026"), x64 Release, Python 3.13.17, wxPython 4.4.0,
-PyInstaller 6.22.3, NVDA 2026.3.3rc1 installed.
+On 2026-12-18, and again after the changes of 2026-12-20, on Windows 11 with
+Visual Studio 2026 (MSVC, generator "Visual Studio 18 2026"), x64 Release,
+CMake 4.4.4, Python 3.13.17, comtypes 1.5.0, Markdown 3.11.4 and NVDA
+2026.3.3rc1 installed. (wxPython 4.4.0 and PyInstaller 6.22.3 were used for the
+first GUI only.)
 
 ### 6.1 The program did not change (2026-12-18)
 
@@ -417,14 +424,19 @@ the finished `.nvda-addon`, so the package is what was tested. It then
 runs 6.3 on a copy of `stspeech_gui.exe` in an empty folder, and only after
 that puts the program in `dist/`.
 
-### 6.5 Not yet checked
+### 6.5 In use, and not yet checked
 
-- **Neither the add-on nor the GUI has been used by a person with NVDA.** The
-  add-on has not been installed into NVDA at all; `lastTestedNVDAVersion` is
-  2026.3.3 because that is the NVDA whose modules the driver was tested
-  against, in-process. Install it, select "STSPEECH Atari ST (Ben Baker's
-  port)", and try say-all, the settings ring, spelling and capitals.
-- **The rate, pitch and inflection curves have not been listened to.** They
+- **The add-on works in NVDA, by the author's report of 2026-12-20:** "It
+  works." That was 0.1.1, installed the same day; its DLL is the one of the
+  final build, by SHA-256, and NVDA's log shows the driver loaded. The report
+  does not go into details and does not name the GUI, so how say-all, the
+  settings ring, spelling and capitals do one by one is not recorded.
+- Add-on 0.1.0 had been installed in the same NVDA since 2026-12-18. An
+  earlier version of this document said it never had been; the installed files
+  and NVDA's configuration showed otherwise.
+- `lastTestedNVDAVersion` is 2026.3.3 because that is the NVDA whose modules
+  the driver was tested against, in-process.
+- **No listening to the rate, pitch and inflection curves is recorded.** They
   are measured (lengths, periods), not tuned by ear.
 - Whether the GUI works with a screen reader other than through the names,
   roles and focus that 6.3 checks.
@@ -453,9 +465,41 @@ or, for both products in `dist/`, from a clean build with every check:
 python tools/build_addon.py
 ```
 
-It prints the SHA-256 of each product.
+It prints the SHA-256 of each product. `dist/` then holds:
 
-## 8. Credits
+| File | What it is |
+|---|---|
+| `stspeechAtari-<version>.nvda-addon` | The add-on |
+| `stspeech_gui.exe` | The GUI |
+| `stspeech_gui_guide.html` | Its user guide, from `docs/gui-guide.md` |
+| `LICENSE.txt` | The MIT licence, which has to go with the GUI |
+
+Nothing in `dist/` or `build/` is committed.
+
+**Pushing to GitHub.** Ben Baker's workflow, `.github/workflows/build.yml`,
+runs on a push to `main` and publishes a release with the tag `v1.0.0`. In this
+fork Actions have never been switched on, so nothing has run and there are no
+releases. If someone switches them on, the next push to `main` publishes the
+command line program, and with it the library and, in the Windows archive, the
+GUI, because all three have an install rule. The add-on would not be in it.
+That should be a decision, not a side effect.
+
+## 8. Problems met on the way, and what solved them
+
+Written down because each one would cost the next person the same time.
+
+| Problem | Cause | What was done |
+|---|---|---|
+| Consonants came and went at high rates | The first way of changing the rate dropped whole frames, and a stop's burst is one frame | Phoneme lengths are scaled instead: section 3.3 |
+| The library did not export `st_api_expand_numbers` | `STSPEECH_API_BUILD` was defined inside `stspeech_api.c`, so a second source file did not see it | It is defined on the library's target in `CMakeLists.txt` |
+| The C engine sources suddenly gave many warnings | `/W4`, meant for the GUI's C++ file, was set on the target; the Visual Studio generator gives that to every file | It is set on the one file |
+| In the click study, the first "fixed" renders equalled the unfixed ones | The script's replacement text had LF line ends and the checked-out source CRLF, so nothing was replaced and nothing said so | `tools/measure_clicks.py` was corrected and the numbers taken again. Any script that patches source should fail when it finds nothing to replace |
+| The fork's CRLF and LF | Git stores LF and checks out CRLF on Windows (`core.autocrlf`) | Leave it; keep each file's line ends when editing by script |
+| NVDA would have played the voice at half volume | `VolumeSetting()` defaults to 50 | The driver declares its own volume setting, default 100: section 5.1 |
+| The linker warns LNK4098 (`MSVCRT` conflicts) for the command line program | Not looked into. Probably the bundled SDL2 and the program are built for different C runtimes. It is only that program, not the library or the GUI | Left as it is: the program builds, and its output is what `test_api.py` compares with |
+| `<` was documented as shortening a phoneme | A mistake of ours, here and in a comment in `stspeech_api.c`. `setlength` adds half for bit 7, which is `<`, and halves for bit 6, `>` | Corrected 2026-12-20, after measuring `AA` at 11 frames, `AA<` at 17 and `AA>` at 6. No code was wrong |
+
+## 9. Credits
 
 The synthesiser is A.D. Beveridge and M.N. Day's (1986). The C port is Ben
 Baker's, from Andy Gaunt's svnSpeech, Stefan Stenzel's Windows adaption and

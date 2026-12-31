@@ -19,9 +19,13 @@ Steps, each of which stops the build if it fails:
 
 4. Unpacks that archive into an empty folder and runs tools/test_driver.py
    against the unpacked driver, so what is tested is what ships.
-5. Copies the native GUI, stspeech_gui.exe, to dist/ and runs
-   tools/test_gui_native.py on a copy of it in an empty folder, to show it
-   runs with nothing of the build tree around it.
+5. Runs tools/test_gui_native.py on a copy of the native GUI in an empty
+   folder, to show it runs with nothing of the build tree around it, and then
+   copies stspeech_gui.exe to dist/, with its guide
+   (stspeech_gui_guide.html, from docs/gui-guide.md) and LICENSE.txt, which
+   has to go with it.
+
+Needs the Python packages markdown and comtypes; see tools/README.md.
 
 The add-on version is nvda/manifest.ini's; it is printed with the SHA-256.
 """
@@ -65,13 +69,13 @@ def manifest_version():
     raise SystemExit("nvda/manifest.ini has no version")
 
 
-def readme_html():
+def html_page(title, *source):
+    """One of the repository's Markdown files as a whole HTML page."""
     import markdown
-    with open(os.path.join(REPO, "nvda", "doc", "en", "readme.md"), encoding="utf-8") as f:
-        body = markdown.markdown(f.read(), extensions=["tables"])
+    with open(os.path.join(REPO, *source), encoding="utf-8") as f:
+        body = markdown.markdown(f.read(), extensions=["tables", "fenced_code"])
     return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
-            "<title>STSPEECH Atari ST (Ben Baker's port)</title>\n</head>\n<body>\n"
-            + body + "\n</body>\n</html>\n")
+            f"<title>{title}</title>\n</head>\n<body>\n{body}\n</body>\n</html>\n")
 
 
 def build_all(keep):
@@ -100,7 +104,8 @@ def build_addon(version):
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for arc, src in files.items():
             z.write(src, arc)
-        z.writestr("doc/en/readme.html", readme_html())
+        z.writestr("doc/en/readme.html", html_page(
+            "STSPEECH Atari ST (Ben Baker's port)", "nvda", "doc", "en", "readme.md"))
     return out
 
 
@@ -130,7 +135,11 @@ def package_gui():
         copy = os.path.join(tmp, "stspeech_gui.exe")
         shutil.copy(GUI, copy)
         run(sys.executable, os.path.join(HERE, "test_gui_native.py"), "--exe", copy)
-    return shutil.copy(GUI, os.path.join(DIST, "stspeech_gui.exe"))
+    guide = os.path.join(DIST, "stspeech_gui_guide.html")
+    with open(guide, "w", encoding="utf-8", newline="\n") as f:
+        f.write(html_page("STSPEECH for Windows: user guide", "docs", "gui-guide.md"))
+    return [shutil.copy(GUI, os.path.join(DIST, "stspeech_gui.exe")), guide,
+            shutil.copy(os.path.join(REPO, "LICENSE"), os.path.join(DIST, "LICENSE.txt"))]
 
 
 def main():
@@ -144,7 +153,7 @@ def main():
     run(sys.executable, os.path.join(HERE, "test_api.py"))
     addon = build_addon(version)
     test_addon(addon)
-    outputs = [addon, package_gui()]
+    outputs = [addon] + package_gui()
 
     print()
     for path in outputs:

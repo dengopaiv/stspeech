@@ -33,7 +33,7 @@
  *        them to last as long; a faster rate needs fewer.  Every length in
  *        the phoneme list is multiplied by pitch / rate, rounded with a
  *        running remainder so the total comes out right, and never taken
- *        below one frame - the original's own "<" marker shortens a phoneme
+ *        below one frame - the original's own ">" marker shortens a phoneme
  *        the same way, and a stop's burst is a single frame that must not
  *        disappear at speed.  See ScaleLengths.
  *

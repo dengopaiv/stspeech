@@ -1,16 +1,29 @@
 # STSPEECH Atari ST (Ben Baker's port)
 
 A speech synthesizer for NVDA: the 1986 Atari ST text-to-speech program
-**STSPEECH V2.0** by A.D. Beveridge and M.N. Day, as Ben Baker's portable C
-port reproduces it, sample for sample, with the Atari ST's own wave table and
-the sound chip's own hiss.
+**STSPEECH V2.0** by A.D. Beveridge and M.N. Day, in Ben Baker's portable C
+port. The pronunciation rules, the phonemes and the wave table are the Atari
+ST program's own, and the hiss is modelled on its sound chip.
+
+## Installing and choosing it
+
+It needs 64-bit NVDA 2026.1 or later.
+
+1. Open the `.nvda-addon` file, agree to install it, and let NVDA restart.
+   Installing a newer version over an older one keeps your settings.
+2. Press NVDA+Control+S and choose "STSPEECH Atari ST (Ben Baker's port)".
+
+The settings below are in NVDA's Speech settings (NVDA+Control+V) and in the
+synth settings ring. It can be installed beside the TechnoBeach `stspeech`
+add-on; they are separate synthesizers.
 
 ## What you hear
 
 At NVDA's default rate, pitch and inflection (50) and volume 100, every line
-is spoken exactly as the original program speaks it (numbers apart: see below): the same pronunciation
-rules, the same melody into a full stop or question mark, the same samples.
-The settings move away from that:
+is what the port's own command line program produces, sample for sample
+(numbers apart: see below): the 1986 pronunciation rules, and the 1986 melody
+into a full stop or question mark. The sound has not been compared with a
+recording of a real Atari ST. The settings move away from that:
 
 | Setting | 0 | 50 | 100 |
 |---|---|---|---|
@@ -37,6 +50,15 @@ letters use the original program's own letter names.
   is cut into such lines at the end of a sentence, or at a comma, or between
   words, and each is spoken as the original would speak it alone.
 
+- Accented letters are read without their accent, and characters the Atari ST
+  did not have, such as emoji, are skipped.
+
+## Changes
+
+- **0.1.1** (2026-12-20): every line, and every letter when spelling, used to
+  begin with a thump. Fixed; the voice itself is the same.
+- **0.1.0** (2026-12-18): the first version.
+
 ## Credits
 
 - **A.D. Beveridge and M.N. Day**: the synthesiser, 1986.
@@ -52,4 +74,5 @@ letters use the original program's own letter names.
 The original program was never officially released, and its rights were sold
 in 1986. A.D. Beveridge has said he does not object to work derived from it;
 nobody has granted permission and nobody has refused it. See the README of
-<https://github.com/benbaker76/stspeech> for the full account.
+<https://github.com/benbaker76/stspeech> for the full account. The source of
+this add-on is at <https://github.com/dengopaiv/stspeech>.
